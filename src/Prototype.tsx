@@ -2,14 +2,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  ChatBubbleIcon,
   ClockIcon,
   Cross2Icon,
+  HeartIcon,
   HomeIcon,
   ImageIcon,
+  MagicWandIcon,
   MagnifyingGlassIcon,
+  PaperPlaneIcon,
   Pencil1Icon,
   PersonIcon,
   PlusIcon,
+  ResetIcon,
   SpeakerLoudIcon,
   StarIcon,
 } from "@radix-ui/react-icons";
@@ -52,7 +57,19 @@ type Note = {
   feedback?: string;
 };
 
+type ViewId = "islands" | "assistant" | "relax";
+type UserProfile = {
+  name: string;
+  stage: "高中" | "本科" | "研究生" | "其他";
+  supportMode: "先听我说" | "帮我梳理" | "给我一点行动建议";
+};
+type ChatMessage = { id: string; role: "assistant" | "user"; text: string };
+
 const STORAGE_KEY = "xinyu-notes-v2";
+const PROFILE_KEY = "xinyu-profile-v1";
+
+const assistantImage = assetUrl("characters/xiaoyu-assistant.webp");
+const welcomeImage = assetUrl("characters/xiaoyu-welcome.webp");
 
 function loadNotes(): Note[] {
   try {
@@ -62,6 +79,15 @@ function loadNotes(): Note[] {
     return legacy ? (JSON.parse(legacy) as Note[]) : [];
   } catch {
     return [];
+  }
+}
+
+function loadProfile(): UserProfile | null {
+  try {
+    const saved = window.localStorage.getItem(PROFILE_KEY);
+    return saved ? JSON.parse(saved) as UserProfile : null;
+  } catch {
+    return null;
   }
 }
 
@@ -100,10 +126,15 @@ function buildDemoFeedback(item: Note) {
 }
 
 export default function Prototype() {
+  const savedProfile = useMemo(loadProfile, []);
   const [active, setActive] = useState(0);
+  const [activeView, setActiveView] = useState<ViewId>("islands");
   const [composerOpen, setComposerOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(savedProfile);
+  const [onboardingOpen, setOnboardingOpen] = useState(!savedProfile);
+  const [profileDraft, setProfileDraft] = useState<UserProfile>(savedProfile ?? { name: "", stage: "本科", supportMode: "先听我说" });
   const [note, setNote] = useState("");
   const [mood, setMood] = useState<MoodId>("calm");
   const [tags, setTags] = useState<string[]>([]);
@@ -119,6 +150,11 @@ export default function Prototype() {
   const [flightMood, setFlightMood] = useState<MoodId | null>(null);
   const [agentThinking, setAgentThinking] = useState(false);
   const [agentMessage, setAgentMessage] = useState("");
+  const [assistantInput, setAssistantInput] = useState("");
+  const [assistantThinking, setAssistantThinking] = useState(false);
+  const [assistantMessages, setAssistantMessages] = useState<ChatMessage[]>([]);
+  const [squeezeCount, setSqueezeCount] = useState(0);
+  const [dissolveItems, setDissolveItems] = useState([0, 1, 2, 3, 4, 5]);
   const slideRefs = useRef<Array<HTMLElement | null>>([]);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
@@ -134,6 +170,15 @@ export default function Prototype() {
       setStorageError("本地空间不足，请删除部分大附件后重试。文字记录仍保留在当前页面。 ");
     }
   }, [notes]);
+
+  useEffect(() => {
+    if (!profile || assistantMessages.length) return;
+    setAssistantMessages([{
+      id: "welcome",
+      role: "assistant",
+      text: `${profile.name}，你好，我是小屿。这里不用急着把感受说得很完整。你可以从今天最占心的一件小事开始，我会按“${profile.supportMode}”的方式陪你。`,
+    }]);
+  }, [profile, assistantMessages.length]);
 
   useEffect(() => {
     const scroll = document.querySelector<HTMLElement>(".mobile-scroll");
@@ -270,51 +315,158 @@ export default function Prototype() {
   const deleteNote = (id: string) => setNotes((current) => current.filter((item) => item.id !== id));
   const flightCloud = flightMood ? moods.find((item) => item.id === flightMood) : undefined;
 
+  const changeView = (view: ViewId) => {
+    setActiveView(view);
+    const scroll = document.querySelector<HTMLElement>(".mobile-scroll");
+    if (scroll) scroll.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const saveProfile = () => {
+    const next = { ...profileDraft, name: profileDraft.name.trim() };
+    if (!next.name) return;
+    window.localStorage.setItem(PROFILE_KEY, JSON.stringify(next));
+    setProfile(next);
+    setProfileDraft(next);
+    setAssistantMessages([]);
+    setOnboardingOpen(false);
+  };
+
+  const buildAssistantReply = (text: string) => {
+    const name = profile?.name || "你";
+    const mode = profile?.supportMode ?? "先听我说";
+    if (/考试|作业|学习|成绩|论文|实习|工作/.test(text)) {
+      return `${name}，听起来这件事让你承受了不少学业或前途上的压力。先不用把一次结果等同于全部能力。${mode === "给我一点行动建议" ? "如果愿意，我们可以先找出今天最小、最可控的一步。" : "你最难受的是结果本身，还是担心别人如何看待你？"}`;
+    }
+    if (/室友|朋友|同学|关系|恋爱|家人|孤独/.test(text)) {
+      return `${name}，关系里的不确定和被忽略感确实会让人敏感。你的感受值得被认真对待，但我们也不急着替对方下结论。你愿意告诉我，哪一个瞬间最让你觉得自己没有被看见？`;
+    }
+    if (/焦虑|害怕|难过|烦|累|崩溃|迷茫/.test(text)) {
+      return `${name}，我听见这份${/迷茫/.test(text) ? "找不到方向的感觉" : "不太容易承受的情绪"}了。现在不必马上把它解决。你希望我先陪你把事情理清楚，还是一起找一个能让今天轻一点的小动作？`;
+    }
+    return `${name}，谢谢你把这件事告诉我。我会先不评价它。对你来说，这段经历里最想被理解的部分是什么？`;
+  };
+
+  const sendAssistantMessage = (preset?: string) => {
+    const text = (preset ?? assistantInput).trim();
+    if (!text || assistantThinking) return;
+    setAssistantMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", text }]);
+    setAssistantInput("");
+    setAssistantThinking(true);
+    window.setTimeout(() => {
+      setAssistantMessages((current) => [...current, { id: crypto.randomUUID(), role: "assistant", text: buildAssistantReply(text) }]);
+      setAssistantThinking(false);
+    }, 650);
+  };
+
   return (
     <MobileScroll className="app-screen">
-      <main className="xinyu-shell" aria-label="心屿首页">
+      <main className={`xinyu-shell view-${activeView}`} aria-label="心屿">
         <header className="topbar">
-          <button className="brand-mark" aria-label="回到第一座岛" onClick={() => goTo(0)}>心屿</button>
-          <button className="daylight" onClick={() => setTimelineOpen(true)}><ClockIcon /> 时光记录</button>
+          <button className="brand-mark" aria-label="回到岛屿" onClick={() => { changeView("islands"); goTo(0); }}>心屿</button>
+          {activeView === "islands" ? <button className="daylight" onClick={() => setTimelineOpen(true)}><ClockIcon /> 时光记录</button> : <span className="view-title">{activeView === "assistant" ? "小屿 · 守望模式" : "放松一下"}</span>}
           <button className="profile-orbit" aria-label="个人概览" onClick={() => setProfileOpen(true)}><PersonIcon /></button>
         </header>
 
-        <section className="hero-copy" aria-live="polite"><p>{islands[active].eyebrow}</p><h1>{islands[active].name}</h1><div className="title-rule" /></section>
+        {activeView === "islands" ? <>
+          <section className="hero-copy" aria-live="polite"><p>{islands[active].eyebrow}</p><h1>{islands[active].name}</h1><div className="title-rule" /></section>
 
-        <Carousel className="island-carousel" contentClassName="island-track" ariaLabel="六座心屿，横向滑动切换">
-          {islands.map((island, index) => (
-            <article className="island-slide is-ready" data-index={index} key={island.name} ref={(node) => { slideRefs.current[index] = node; }} aria-label={`${island.name}岛`}>
-              <div className="island-art-wrap"><img src={island.image} alt={`${island.name}水彩悬浮岛，主要场景为${island.landmark}`} loading={index === 0 ? "eager" : "lazy"} decoding="async" fetchPriority={index === 0 ? "high" : "low"} /></div>
-              <div className="landmark-caption"><span>{String(index + 1).padStart(2, "0")}</span><p>{island.landmark}</p></div>
-            </article>
-          ))}
-        </Carousel>
+          <Carousel className="island-carousel" contentClassName="island-track" ariaLabel="六座心屿，横向滑动切换">
+            {islands.map((island, index) => (
+              <article className="island-slide is-ready" data-index={index} key={island.name} ref={(node) => { slideRefs.current[index] = node; }} aria-label={`${island.name}岛`}>
+                <div className="island-art-wrap"><img src={island.image} alt={`${island.name}水彩悬浮岛，主要场景为${island.landmark}`} loading={index === 0 ? "eager" : "lazy"} decoding="async" fetchPriority={index === 0 ? "high" : "low"} /></div>
+                <div className="landmark-caption"><span>{String(index + 1).padStart(2, "0")}</span><p>{island.landmark}</p></div>
+              </article>
+            ))}
+          </Carousel>
 
-        <section className="island-controls" aria-label="岛屿切换">
-          <button onClick={() => goTo(active - 1)} disabled={active === 0} aria-label="上一座岛"><ChevronLeftIcon /></button>
-          <div className="dot-nav">{islands.map((island, index) => <button key={island.name} className={index === active ? "is-active" : ""} aria-label={`切换到${island.name}岛`} aria-current={index === active ? "true" : undefined} onClick={() => goTo(index)} />)}</div>
-          <button onClick={() => goTo(active + 1)} disabled={active === islands.length - 1} aria-label="下一座岛"><ChevronRightIcon /></button>
-        </section>
+          <section className="island-controls" aria-label="岛屿切换">
+            <button onClick={() => goTo(active - 1)} disabled={active === 0} aria-label="上一座岛"><ChevronLeftIcon /></button>
+            <div className="dot-nav">{islands.map((island, index) => <button key={island.name} className={index === active ? "is-active" : ""} aria-label={`切换到${island.name}岛`} aria-current={index === active ? "true" : undefined} onClick={() => goTo(index)} />)}</div>
+            <button onClick={() => goTo(active + 1)} disabled={active === islands.length - 1} aria-label="下一座岛"><ChevronRightIcon /></button>
+          </section>
 
-        <section className="memory-entry">
-          <button className="entry-copy" onClick={() => setTimelineOpen(true)}><span>{activeNotes.length ? `${activeNotes.length} 条岛上记录` : "今天的片刻"}</span><p>{latestNote?.text || (latestNote ? "一段带附件的记录" : "写下一件想被记住的小事")}</p></button>
-          <button className="primary-entry" onClick={() => setComposerOpen(true)}><PlusIcon /> 留下一件事</button>
-        </section>
+          <section className="memory-entry">
+            <button className="entry-copy" onClick={() => setTimelineOpen(true)}><span>{activeNotes.length ? `${activeNotes.length} 条岛上记录` : "今天的片刻"}</span><p>{latestNote?.text || (latestNote ? "一段带附件的记录" : "写下一件想被记住的小事")}</p></button>
+            <button className="primary-entry" onClick={() => setComposerOpen(true)}><PlusIcon /> 留下一件事</button>
+          </section>
 
-        <section className={`agent-response ${agentThinking ? "is-thinking" : ""}`}>
-          <header><span><StarIcon /> 心屿回应</span><small>智能体接入预览</small></header>
-          {agentThinking ? <p className="thinking-copy"><i /><i /><i />正在理解这段记录</p> : <p>{latestFeedback ?? "保存一段记录后，未来的智能体会在这里给出温和、具体的文字回应。"}</p>}
-          <footer>正式版本将由智能体结合本次事件、情绪与历史记录生成反馈。</footer>
-        </section>
+          <section className={`agent-response agent-teaser ${agentThinking ? "is-thinking" : ""}`}>
+            <img src={assistantImage} alt="小屿守望模式" width="76" height="76" loading="eager" decoding="async" />
+            <div><header><span><StarIcon /> 小屿回应</span><small>心理支持型反思助手</small></header>
+              {agentThinking ? <p className="thinking-copy"><i /><i /><i />正在理解这段记录</p> : <p>{latestFeedback ?? `${profile?.name ? `${profile.name}，` : ""}保存一段记录后，小屿会在这里陪你梳理此刻。`}</p>}
+              <button onClick={() => changeView("assistant")}>去和小屿聊聊</button>
+            </div>
+          </section>
+        </> : null}
+
+        {activeView === "assistant" ? <section className="assistant-page" aria-label="小屿智能助手">
+          <header className="assistant-hero">
+            <img src={assistantImage} alt="小屿智能助手" width="152" height="152" loading="eager" decoding="async" fetchPriority="high" />
+            <div><small>心理支持型反思助手</small><h1>{profile?.name ? `${profile.name}，我在这里` : "慢慢说，我在这里"}</h1><p>我不会急着评价或替你决定，只陪你把感受整理清楚。</p></div>
+          </header>
+          <div className="assistant-boundary"><HeartIcon />小屿提供日常情绪支持，不进行心理疾病诊断，也不能替代专业帮助。</div>
+          <div className="assistant-quick" aria-label="快捷开场">
+            {["最近有点焦虑", "帮我梳理一件事", "我只想被听见"].map((prompt) => <button key={prompt} onClick={() => sendAssistantMessage(prompt)}>{prompt}</button>)}
+          </div>
+          <div className="chat-thread" aria-live="polite">
+            {assistantMessages.map((message) => <article key={message.id} className={`chat-message is-${message.role}`}>
+              {message.role === "assistant" ? <img src={assistantImage} alt="" width="34" height="34" /> : null}<p>{message.text}</p>
+            </article>)}
+            {assistantThinking ? <article className="chat-message is-assistant"><img src={assistantImage} alt="" width="34" height="34" /><p className="thinking-copy"><i /><i /><i />小屿正在听</p></article> : null}
+          </div>
+          <form className="assistant-composer" onSubmit={(event) => { event.preventDefault(); sendAssistantMessage(); }}>
+            <textarea value={assistantInput} onChange={(event) => setAssistantInput(event.target.value)} placeholder="把此刻最想说的一句话留给小屿……" maxLength={400} rows={2} />
+            <button type="submit" disabled={!assistantInput.trim() || assistantThinking} aria-label="发送给小屿"><PaperPlaneIcon /></button>
+          </form>
+          <p className="assistant-preview-note">当前为前端交互预览，正式版本将接入经过安全约束的智能体服务。</p>
+        </section> : null}
+
+        {activeView === "relax" ? <section className="relax-page" aria-label="解压小游戏">
+          <header><small>给大脑两分钟空白</small><h1>先松一松，再继续</h1><p>不用完成任务，也没有分数。选一种舒服的方式，让注意力短暂离开压力。</p></header>
+          <article className="relax-game squeeze-game">
+            <div className="game-heading"><span><MagicWandIcon /></span><div><h2>脆皮捏捏乐</h2><p>轻点软团，把紧绷一点点捏走</p></div></div>
+            <button className="squishy" onClick={() => setSqueezeCount((value) => value + 1)} aria-label="捏一下软团"><i /><i /><i /></button>
+            <p className="game-feedback">{squeezeCount < 1 ? "准备好就轻轻捏一下" : squeezeCount < 8 ? `已经松开 ${squeezeCount} 次` : "今天的压力，已经松开一点了"}</p>
+            {squeezeCount ? <button className="game-reset" onClick={() => setSqueezeCount(0)}><ResetIcon />重新开始</button> : null}
+          </article>
+          <article className="relax-game dissolve-game">
+            <div className="game-heading"><span><HeartIcon /></span><div><h2>坏情绪消散</h2><p>点掉漂浮的情绪泡泡，不必解释它们</p></div></div>
+            <div className="dissolve-field" aria-live="polite">
+              {dissolveItems.map((item) => <button key={item} className={`emotion-bubble bubble-${item}`} aria-label="让一个坏情绪泡泡消散" onClick={() => setDissolveItems((current) => current.filter((value) => value !== item))} />)}
+              {!dissolveItems.length ? <div className="clear-sky"><StarIcon /><strong>云散开了一点</strong><span>你不需要一直抓住这些感受。</span></div> : null}
+            </div>
+            <button className="game-reset" onClick={() => setDissolveItems([0, 1, 2, 3, 4, 5])}><ResetIcon />重新飘来</button>
+          </article>
+        </section> : null}
 
         <nav className="bottom-nav" aria-label="主要功能">
-          <button className="is-current" onClick={() => goTo(active)}><HomeIcon />岛屿</button>
-          <button onClick={() => setTimelineOpen(true)}><ClockIcon />时间线</button>
-          <button onClick={() => setProfileOpen(true)}><PersonIcon />我的</button>
+          <button className={activeView === "islands" && !timelineOpen && !profileOpen ? "is-current" : ""} onClick={() => changeView("islands")}><HomeIcon /><span>岛屿</span></button>
+          <button className={timelineOpen ? "is-current" : ""} onClick={() => setTimelineOpen(true)}><ClockIcon /><span>时间线</span></button>
+          <button className={activeView === "assistant" ? "is-current" : ""} onClick={() => changeView("assistant")}><ChatBubbleIcon /><span>助手</span></button>
+          <button className={activeView === "relax" ? "is-current" : ""} onClick={() => changeView("relax")}><MagicWandIcon /><span>解压</span></button>
+          <button className={profileOpen ? "is-current" : ""} onClick={() => setProfileOpen(true)}><PersonIcon /><span>我的</span></button>
         </nav>
 
         {flightCloud ? <div className="success-flight" role="status" aria-label="记录保存成功"><MoodCloud source={flightCloud.sprite} index={flightCloud.spriteIndex} /></div> : null}
       </main>
+
+      {onboardingOpen ? <div className="onboarding-backdrop" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+        <section className="onboarding-card">
+          <button className="onboarding-skip" onClick={() => setOnboardingOpen(false)} aria-label="暂时跳过">先逛逛</button>
+          <img src={welcomeImage} alt="岛灵小屿欢迎你" width="280" height="280" loading="eager" decoding="async" fetchPriority="high" />
+          <div className="onboarding-copy"><small>欢迎来到心屿</small><h1 id="onboarding-title">先让小屿认识你</h1><p>这些信息只保存在当前浏览器，用来调整称呼和回应方式。</p></div>
+          <div className="onboarding-form">
+            <label htmlFor="profile-name">希望小屿怎么称呼你？</label>
+            <input id="profile-name" value={profileDraft.name} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} placeholder="昵称或名字" maxLength={12} autoFocus />
+            <label htmlFor="profile-stage">你现在处于哪个阶段？</label>
+            <select id="profile-stage" value={profileDraft.stage} onChange={(event) => setProfileDraft((current) => ({ ...current, stage: event.target.value as UserProfile["stage"] }))}>
+              <option>高中</option><option>本科</option><option>研究生</option><option>其他</option>
+            </select>
+            <fieldset><legend>你更希望小屿怎样回应？</legend><div className="support-options">{(["先听我说", "帮我梳理", "给我一点行动建议"] as const).map((mode) => <button type="button" key={mode} className={profileDraft.supportMode === mode ? "is-selected" : ""} onClick={() => setProfileDraft((current) => ({ ...current, supportMode: mode }))}>{mode}</button>)}</div></fieldset>
+            <button className="onboarding-submit" onClick={saveProfile} disabled={!profileDraft.name.trim()}>开启我的心屿</button>
+          </div>
+        </section>
+      </div> : null}
 
       <BottomSheet open={composerOpen} onOpenChange={setComposerOpen} title="留在这座岛上" description={`记录会保存在「${islands[active].name}」岛和当前浏览器中。`} snap={0.88}>
         <div className="composer-body rich-composer">
@@ -347,7 +499,10 @@ export default function Prototype() {
         </div>
       </BottomSheet>
 
-      <BottomSheet open={profileOpen} onOpenChange={setProfileOpen} title="我的心屿" description="六座岛记录着生活不同方向的变化。" snap={0.68}><div className="profile-summary"><div className="total-memory"><strong>{notes.length}</strong><span>全部记录</span></div><div className="island-stats">{islands.map((island, index) => <button key={island.name} onClick={() => { setProfileOpen(false); goTo(index); }}><span>{island.name}</span><strong>{notes.filter((item) => item.island === index).length}</strong></button>)}</div></div></BottomSheet>
+      <BottomSheet open={profileOpen} onOpenChange={setProfileOpen} title="我的心屿" description="六座岛记录着生活不同方向的变化。" snap={0.72}><div className="profile-summary">
+        <div className="profile-card"><img src={assistantImage} alt="小屿" width="72" height="72" /><div><small>{profile?.stage ?? "在校青年"}</small><strong>{profile?.name || "还没有设置称呼"}</strong><span>{profile?.supportMode ?? "选择你喜欢的陪伴方式"}</span></div><button onClick={() => { setProfileOpen(false); setOnboardingOpen(true); }}>修改</button></div>
+        <div className="total-memory"><strong>{notes.length}</strong><span>全部记录</span></div><div className="island-stats">{islands.map((island, index) => <button key={island.name} onClick={() => { setProfileOpen(false); changeView("islands"); goTo(index); }}><span>{island.name}</span><strong>{notes.filter((item) => item.island === index).length}</strong></button>)}</div>
+      </div></BottomSheet>
     </MobileScroll>
   );
 }
