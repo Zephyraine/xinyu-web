@@ -18,12 +18,12 @@ import { BottomSheet, Carousel, MobileScroll } from "./mobile";
 const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`;
 
 const islands = [
-  { name: "学业工作", eyebrow: "专注与秩序", landmark: "图书馆 · 钟楼 · 石阶", image: assetUrl("islands/academic-watercolor.png") },
-  { name: "身体健康", eyebrow: "呼吸与复原", landmark: "林间温泉 · 跑道 · 晨光树", image: assetUrl("islands/health-watercolor.png") },
-  { name: "休闲娱乐", eyebrow: "松弛与好奇", landmark: "玻璃凉亭 · 秋千 · 萤火草坡", image: assetUrl("islands/leisure-watercolor.png") },
-  { name: "关系", eyebrow: "连接与陪伴", landmark: "共享屋檐 · 长桌 · 临水栈桥", image: assetUrl("islands/relationships-watercolor.png") },
-  { name: "个人成长", eyebrow: "探索与方向", landmark: "灯塔 · 层叠花田 · 纪念碑", image: assetUrl("islands/growth-watercolor.png") },
-  { name: "财务管理", eyebrow: "规划与安心", landmark: "小市集 · 账本屋 · 货运码头", image: assetUrl("islands/finance-watercolor.png") },
+  { name: "学业工作", eyebrow: "专注与秩序", landmark: "图书馆 · 钟楼 · 石阶", image: assetUrl("islands/academic-watercolor.webp") },
+  { name: "身体健康", eyebrow: "呼吸与复原", landmark: "林间温泉 · 跑道 · 晨光树", image: assetUrl("islands/health-watercolor.webp") },
+  { name: "休闲娱乐", eyebrow: "松弛与好奇", landmark: "玻璃凉亭 · 秋千 · 萤火草坡", image: assetUrl("islands/leisure-watercolor.webp") },
+  { name: "关系", eyebrow: "连接与陪伴", landmark: "共享屋檐 · 长桌 · 临水栈桥", image: assetUrl("islands/relationships-watercolor.webp") },
+  { name: "个人成长", eyebrow: "探索与方向", landmark: "灯塔 · 层叠花田 · 纪念碑", image: assetUrl("islands/growth-watercolor.webp") },
+  { name: "财务管理", eyebrow: "规划与安心", landmark: "小市集 · 账本屋 · 货运码头", image: assetUrl("islands/finance-watercolor.webp") },
 ] as const;
 
 const moods = [
@@ -79,10 +79,10 @@ function fileToDataUrl(file: Blob) {
 }
 
 function MoodCloud({ source, index, compact = false }: { source: "base" | "extra"; index: number; compact?: boolean }) {
-  const src = source === "base" ? assetUrl("moods/watercolor-cloud-moods.png") : assetUrl("moods/watercolor-cloud-moods-extra.png");
+  const src = source === "base" ? assetUrl("moods/watercolor-cloud-moods.webp") : assetUrl("moods/watercolor-cloud-moods-extra.webp");
   return (
     <span className={`cloud-icon is-${source} ${compact ? "is-compact" : ""}`} aria-hidden="true">
-      <img src={src} alt="" style={{ left: `${index * -100}%` }} />
+      <img src={src} alt="" loading="lazy" decoding="async" style={{ left: `${index * -100}%` }} />
     </span>
   );
 }
@@ -284,7 +284,7 @@ export default function Prototype() {
         <Carousel className="island-carousel" contentClassName="island-track" ariaLabel="六座心屿，横向滑动切换">
           {islands.map((island, index) => (
             <article className="island-slide is-ready" data-index={index} key={island.name} ref={(node) => { slideRefs.current[index] = node; }} aria-label={`${island.name}岛`}>
-              <div className="island-art-wrap"><img src={island.image} alt={`${island.name}水彩悬浮岛，主要场景为${island.landmark}`} /></div>
+              <div className="island-art-wrap"><img src={island.image} alt={`${island.name}水彩悬浮岛，主要场景为${island.landmark}`} loading={index === 0 ? "eager" : "lazy"} decoding="async" fetchPriority={index === 0 ? "high" : "low"} /></div>
               <div className="landmark-caption"><span>{String(index + 1).padStart(2, "0")}</span><p>{island.landmark}</p></div>
             </article>
           ))}
@@ -351,3 +351,4 @@ export default function Prototype() {
     </MobileScroll>
   );
 }
+
