@@ -66,7 +66,7 @@ type UserProfile = {
 type ChatMessage = { id: string; role: "assistant" | "user"; text: string };
 
 const STORAGE_KEY = "xinyu-notes-v2";
-const PROFILE_KEY = "xinyu-profile-v2";
+const PROFILE_KEY = "xinyu-profile-v3";
 
 const assistantImage = assetUrl("characters/xiaoyu-assistant.webp");
 const welcomeImage = assetUrl("characters/xiaoyu-welcome.webp");
@@ -185,7 +185,7 @@ export default function Prototype() {
   useEffect(() => {
     if (!onboardingOpen || arrivalPhase !== "sailing") return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => setArrivalPhase("form"), reducedMotion ? 500 : 4300);
+    const timer = window.setTimeout(() => setArrivalPhase("form"), reducedMotion ? 350 : 2400);
     return () => window.clearTimeout(timer);
   }, [onboardingOpen, arrivalPhase]);
 
@@ -374,11 +374,7 @@ export default function Prototype() {
       <main className={`arrival-gate is-${arrivalPhase}`} aria-label="进入心屿">
         <div className="arrival-sky" aria-hidden="true"><i /><i /><i /></div>
         <img className="arrival-island" src={islands[0].image} alt="远处的心屿" width="960" height="640" decoding="async" fetchPriority="high" />
-        <div className="arrival-boat" aria-hidden="true">
-          <span className="voyager"><i /><b /></span><span className="boat-hull" /><span className="oar" />
-        </div>
-        <div className="arrival-water" aria-hidden="true"><i /><i /><i /><i /></div>
-        <div className="arrival-caption" aria-live="polite"><span>正在靠近你的心屿</span><i /><i /><i /></div>
+        <div className="arrival-caption" aria-live="polite"><span>心屿正在向你靠近</span><i /><i /><i /></div>
 
         {arrivalPhase === "form" ? <section className="arrival-form-card" role="dialog" aria-modal="true" aria-labelledby="arrival-form-title">
           <img src={welcomeImage} alt="小屿在岸边欢迎你" width="180" height="180" decoding="async" fetchPriority="high" />
@@ -413,7 +409,7 @@ export default function Prototype() {
           <Carousel className="island-carousel" contentClassName="island-track" ariaLabel="六座心屿，横向滑动切换">
             {islands.map((island, index) => (
               <article className="island-slide is-ready" data-index={index} key={island.name} ref={(node) => { slideRefs.current[index] = node; }} aria-label={`${island.name}岛`}>
-                <div className="island-art-wrap"><img src={island.image} alt={`${island.name}水彩悬浮岛，主要场景为${island.landmark}`} loading={index === 0 ? "eager" : "lazy"} decoding="async" fetchPriority={index === 0 ? "high" : "low"} /></div>
+                <div className="island-art-wrap"><img src={island.image} alt={`${island.name}水彩悬浮岛，主要场景为${island.landmark}`} loading="eager" decoding="async" fetchPriority="high" /></div>
               </article>
             ))}
           </Carousel>

@@ -285,42 +285,26 @@ button { color: inherit; }
 .clear-sky span { margin-top: 5px; font-size: 12px; }
 
 /* First arrival: water, boat, shore, then the required profile form. */
-.arrival-screen { min-height: 100dvh; overflow: hidden; background: #dfeefa; }
-.arrival-gate { position: relative; min-height: 100dvh; overflow: hidden; isolation: isolate; background: linear-gradient(180deg, #dcebf8 0%, #f0eaf4 48%, #c9e2ee 49%, #82b7ca 100%); color: var(--ink); }
-.arrival-gate::after { content: ""; position: absolute; z-index: 1; inset: 44% 0 0; background: linear-gradient(180deg, rgba(255,255,255,.28), transparent 22%), radial-gradient(ellipse at 62% 20%, rgba(255,238,218,.48), transparent 36%); }
-.arrival-sky { position: absolute; z-index: 0; inset: 0 0 48%; overflow: hidden; }
-.arrival-sky i { position: absolute; width: 160px; height: 42px; border-radius: 50%; background: rgba(255,255,255,.5); filter: blur(18px); animation: sky-drift 8s ease-in-out infinite alternate; }
-.arrival-sky i:first-child { top: 14%; left: -12%; }
-.arrival-sky i:nth-child(2) { top: 28%; right: -10%; width: 210px; animation-delay: -2s; }
-.arrival-sky i:last-child { top: 7%; left: 42%; width: 110px; opacity: .45; animation-delay: -4s; }
-.arrival-island { position: absolute; z-index: 2; top: 9%; right: -23%; width: min(94vw, 560px); height: auto; opacity: .32; filter: saturate(.82) contrast(.94) drop-shadow(0 22px 34px rgba(45,67,101,.12)); transform: translate(18%, 6%) scale(.7); animation: island-approach 4.2s cubic-bezier(.2,.72,.25,1) forwards; }
-.arrival-water { position: absolute; z-index: 3; inset: 48% 0 0; overflow: hidden; }
-.arrival-water::before { content: ""; position: absolute; inset: 0; background: repeating-radial-gradient(ellipse at 50% -10%, transparent 0 15px, rgba(255,255,255,.22) 17px 19px, transparent 22px 39px); opacity: .58; animation: water-breathe 3.8s ease-in-out infinite; }
-.arrival-water i { position: absolute; left: -20%; width: 140%; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.66), transparent); animation: water-line 4.6s linear infinite; }
-.arrival-water i:first-child { top: 13%; }
-.arrival-water i:nth-child(2) { top: 31%; animation-delay: -1.2s; }
-.arrival-water i:nth-child(3) { top: 57%; animation-delay: -2.4s; }
-.arrival-water i:last-child { top: 78%; animation-delay: -3.6s; }
-.arrival-boat { position: absolute; z-index: 5; left: -26%; bottom: 21%; width: 132px; height: 104px; animation: boat-arrive 4.2s cubic-bezier(.16,.66,.28,1) forwards, boat-bob .9s ease-in-out infinite alternate; }
-.boat-hull { position: absolute; left: 9px; bottom: 8px; width: 112px; height: 33px; border-radius: 8px 10px 55px 55px; background: linear-gradient(180deg, #b7795f, #754a48); box-shadow: inset 0 7px 0 rgba(255,224,186,.45), 0 11px 18px rgba(41,70,88,.19); transform: skewX(-7deg); }
-.boat-hull::after { content: ""; position: absolute; left: 19px; right: 15px; top: 9px; height: 2px; border-radius: 9px; background: rgba(255,238,211,.55); }
-.voyager { position: absolute; z-index: 2; left: 51px; bottom: 35px; width: 42px; height: 61px; }
-.voyager i { position: absolute; left: 8px; top: 0; width: 27px; height: 27px; border: 3px solid rgba(255,255,255,.76); border-radius: 50%; background: #f4c6ad; box-shadow: 0 4px 8px rgba(64,74,111,.15); }
-.voyager i::after { content: ""; position: absolute; top: -5px; left: -4px; width: 28px; height: 14px; border-radius: 50% 55% 38% 42%; background: #4f536f; transform: rotate(-7deg); }
-.voyager b { position: absolute; left: 3px; bottom: 0; width: 37px; height: 39px; border-radius: 17px 17px 8px 8px; background: linear-gradient(145deg, #f2d0da, #9daed9); box-shadow: inset 6px 0 10px rgba(255,255,255,.28); }
-.oar { position: absolute; z-index: 3; left: 75px; bottom: 0; width: 76px; height: 5px; border-radius: 99px; background: #76504d; transform-origin: 8px 50%; transform: rotate(43deg); animation: oar-row .85s ease-in-out infinite alternate; }
-.oar::after { content: ""; position: absolute; right: -2px; top: -5px; width: 22px; height: 15px; border-radius: 70% 25% 70% 25%; background: #9b6a54; }
-.arrival-caption { position: absolute; z-index: 7; left: 50%; bottom: 9%; display: flex; align-items: center; gap: 5px; transform: translateX(-50%); color: rgba(31,61,91,.7); font-family: var(--font-display); font-size: 15px; white-space: nowrap; animation: caption-fade 4.1s ease forwards; }
+.arrival-screen { min-height: 100dvh; overflow: hidden; background: #edf3f9; }
+.arrival-gate { position: relative; min-height: 100dvh; overflow: hidden; isolation: isolate; background: radial-gradient(circle at 50% 38%, rgba(255,255,255,.95), rgba(235,240,249,.88) 42%, rgba(229,222,240,.78) 76%, #f7eef0 100%); color: var(--ink); }
+.arrival-gate::after { content: ""; position: absolute; z-index: 1; inset: 0; background: radial-gradient(circle at 50% 48%, rgba(255,248,228,.36), transparent 43%); pointer-events: none; }
+.arrival-sky { position: absolute; z-index: 0; inset: 0; overflow: hidden; }
+.arrival-sky i { position: absolute; width: 230px; height: 76px; border-radius: 50%; background: rgba(255,255,255,.58); filter: blur(27px); animation: sky-drift 8s ease-in-out infinite alternate; }
+.arrival-sky i:first-child { top: 13%; left: -18%; }
+.arrival-sky i:nth-child(2) { top: 58%; right: -18%; width: 280px; animation-delay: -2s; }
+.arrival-sky i:last-child { top: 33%; left: 38%; width: 150px; opacity: .42; animation-delay: -4s; }
+.arrival-island { position: absolute; z-index: 2; top: 50%; left: 50%; width: min(92vw, 600px); height: auto; opacity: .18; filter: blur(2px) saturate(.82) contrast(.94) drop-shadow(0 22px 34px rgba(45,67,101,.12)); transform: translate(-50%, -50%) scale(.22); animation: island-approach 2.35s cubic-bezier(.18,.8,.25,1) forwards; }
+.arrival-caption { position: absolute; z-index: 7; left: 50%; bottom: 10%; display: flex; align-items: center; gap: 5px; transform: translateX(-50%); color: rgba(31,61,91,.7); font-family: var(--font-display); font-size: 16px; white-space: nowrap; animation: caption-fade 2.25s ease forwards; }
 .arrival-caption i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: thinking-dot 1.1s ease-in-out infinite; }
 .arrival-caption i:nth-of-type(2) { animation-delay: .16s; }
 .arrival-caption i:nth-of-type(3) { animation-delay: .32s; }
-.arrival-form-card { position: absolute; z-index: 20; right: 0; bottom: 0; left: 0; max-height: 94dvh; overflow-y: auto; padding: 13px 20px max(24px, env(safe-area-inset-bottom)); border-radius: 31px 31px 0 0; background: linear-gradient(180deg, rgba(249,247,252,.98), rgba(247,250,253,.98) 66%, rgba(255,250,243,.99)); box-shadow: 0 -24px 70px rgba(30,52,82,.2); animation: arrival-form-rise .6s cubic-bezier(.18,.82,.3,1) both; }
-.arrival-form-card > img { display: block; width: min(34vw, 152px); height: min(34vw, 152px); margin: -8px auto -20px; object-fit: contain; filter: drop-shadow(0 13px 20px rgba(67,76,123,.13)); }
+.arrival-form-card { position: absolute; z-index: 20; inset: 0; display: flex; width: 100%; height: 100dvh; flex-direction: column; justify-content: center; overflow-y: auto; padding: max(24px, env(safe-area-inset-top)) 22px max(26px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(241,246,252,.99), rgba(247,244,250,.99) 58%, rgba(255,249,242,.99)); animation: arrival-form-rise .55s cubic-bezier(.18,.82,.3,1) both; }
+.arrival-form-card > img { display: block; width: min(43vw, 190px); height: min(43vw, 190px); margin: -26px auto -18px; object-fit: contain; filter: drop-shadow(0 13px 20px rgba(67,76,123,.13)); }
 .arrival-form-copy { text-align: center; }
 .arrival-form-copy h1 { margin: 5px 0 3px; font-family: var(--font-display); font-size: 27px; font-weight: 400; letter-spacing: .06em; }
 .arrival-form-copy p { margin: 0; color: var(--muted-ink); font-size: 13px; }
-.arrival-gate.is-form .arrival-island { opacity: .17; }
-.arrival-gate.is-form .arrival-caption, .arrival-gate.is-form .arrival-boat { display: none; }
+.arrival-gate.is-form .arrival-island { opacity: 0; }
+.arrival-gate.is-form .arrival-caption { display: none; }
 
 /* First-visit profile */
 .onboarding-backdrop { position: fixed; z-index: 120; inset: 0; display: grid; place-items: end center; background: rgba(21, 34, 58, 0.24); backdrop-filter: blur(8px); }
@@ -388,36 +372,9 @@ button { color: inherit; }
 }
 
 @keyframes island-approach {
-  0% { opacity: .22; transform: translate(20%, 4%) scale(.64); filter: blur(2px) saturate(.76) contrast(.94); }
-  62% { opacity: .62; }
-  100% { opacity: .9; transform: translate(-5%, 13%) scale(1.04); filter: blur(0) saturate(.9) contrast(.96); }
-}
-
-@keyframes boat-arrive {
-  0% { left: -27%; bottom: 20%; }
-  45% { left: 27%; bottom: 27%; }
-  100% { left: 58%; bottom: 43%; transform: scale(.78); }
-}
-
-@keyframes boat-bob {
-  from { margin-bottom: -3px; }
-  to { margin-bottom: 5px; }
-}
-
-@keyframes oar-row {
-  from { transform: rotate(28deg); }
-  to { transform: rotate(58deg); }
-}
-
-@keyframes water-line {
-  from { transform: translateX(-10%); opacity: .25; }
-  50% { opacity: .72; }
-  to { transform: translateX(10%); opacity: .25; }
-}
-
-@keyframes water-breathe {
-  0%, 100% { transform: translateY(0) scaleX(1); }
-  50% { transform: translateY(7px) scaleX(1.04); }
+  0% { opacity: .12; transform: translate(-50%, -50%) scale(.2); filter: blur(3px) saturate(.74) contrast(.92); }
+  58% { opacity: .62; }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); filter: blur(0) saturate(.92) contrast(.96); }
 }
 
 @keyframes sky-drift {
@@ -426,7 +383,7 @@ button { color: inherit; }
 }
 
 @keyframes caption-fade {
-  0%, 78% { opacity: 1; }
+  0%, 72% { opacity: 1; }
   100% { opacity: 0; }
 }
 
@@ -442,10 +399,6 @@ button { color: inherit; }
   .thinking-copy i,
   .record-dot,
   .arrival-island,
-  .arrival-boat,
-  .oar,
-  .arrival-water::before,
-  .arrival-water i,
   .arrival-sky i,
   .arrival-caption,
   .arrival-form-card { animation: none; }
@@ -463,5 +416,11 @@ button { color: inherit; }
   .arrival-form-card .onboarding-form { margin-top: 12px; }
   .arrival-form-card .onboarding-form input,
   .arrival-form-card .onboarding-form select { min-height: 41px; }
+}
+
+@media (max-height: 720px) {
+  .arrival-form-card { justify-content: flex-start; padding-top: max(14px, env(safe-area-inset-top)); }
+  .arrival-form-card > img { width: 112px; height: 112px; margin-top: -12px; margin-bottom: -15px; }
+  .arrival-form-card .onboarding-form { margin-top: 10px; gap: 6px; }
 }
 
