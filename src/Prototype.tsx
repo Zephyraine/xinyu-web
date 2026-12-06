@@ -5,7 +5,6 @@ import {
   ChatBubbleIcon,
   ClockIcon,
   Cross2Icon,
-  HeartIcon,
   HomeIcon,
   ImageIcon,
   MagicWandIcon,
@@ -14,7 +13,6 @@ import {
   Pencil1Icon,
   PersonIcon,
   PlusIcon,
-  ResetIcon,
   SpeakerLoudIcon,
   StarIcon,
 } from "@radix-ui/react-icons";
@@ -70,6 +68,7 @@ const PROFILE_KEY = "xinyu-profile-v3";
 
 const assistantImage = assetUrl("characters/xiaoyu-assistant.webp");
 const welcomeImage = assetUrl("characters/xiaoyu-welcome.webp");
+const sleepingImage = assetUrl("characters/xiaoyu-sleeping.webp");
 
 function loadNotes(): Note[] {
   try {
@@ -102,6 +101,27 @@ function fileToDataUrl(file: Blob) {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
+}
+
+async function optimizeImageAttachment(file: File): Promise<Attachment> {
+  const bitmap = await createImageBitmap(file);
+  const maxEdge = 1600;
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("image-canvas-unavailable");
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("image-compression-failed")), "image/webp", 0.8));
+  return {
+    name: file.name.replace(/\.[^.]+$/, "") + ".webp",
+    type: "image/webp",
+    dataUrl: await fileToDataUrl(blob),
+  };
 }
 
 function MoodCloud({ source, index, compact = false }: { source: "base" | "extra"; index: number; compact?: boolean }) {
@@ -155,8 +175,6 @@ export default function Prototype() {
   const [assistantInput, setAssistantInput] = useState("");
   const [assistantThinking, setAssistantThinking] = useState(false);
   const [assistantMessages, setAssistantMessages] = useState<ChatMessage[]>([]);
-  const [squeezeCount, setSqueezeCount] = useState(0);
-  const [dissolveItems, setDissolveItems] = useState([0, 1, 2, 3, 4, 5]);
   const slideRefs = useRef<Array<HTMLElement | null>>([]);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
@@ -250,13 +268,17 @@ export default function Prototype() {
     setAttachmentError("");
     const available = Math.max(0, 3 - images.length);
     const selected = Array.from(files).slice(0, available);
-    const oversized = selected.find((file) => file.size > 1.5 * 1024 * 1024);
+    const oversized = selected.find((file) => file.size > 10 * 1024 * 1024);
     if (oversized) {
-      setAttachmentError("单张图片请控制在 1.5MB 以内，最多上传 3 张。 ");
+      setAttachmentError("单张原图请控制在 10MB 以内，最多上传 3 张。 ");
       return;
     }
-    const next = await Promise.all(selected.map(async (file) => ({ name: file.name, type: file.type, dataUrl: await fileToDataUrl(file) })));
-    setImages((current) => [...current, ...next].slice(0, 3));
+    try {
+      const next = await Promise.all(selected.map(optimizeImageAttachment));
+      setImages((current) => [...current, ...next].slice(0, 3));
+    } catch {
+      setAttachmentError("图片处理失败，请更换图片后重试。 ");
+    }
   };
 
   const addAudioFile = async (file?: File) => {
@@ -447,22 +469,11 @@ export default function Prototype() {
           </form>
         </section> : null}
 
-        {activeView === "relax" ? <section className="relax-page" aria-label="解压小游戏">
-          <header><small>给大脑两分钟空白</small><h1>先松一松，再继续</h1><p>不用完成任务，也没有分数。选一种舒服的方式，让注意力短暂离开压力。</p></header>
-          <article className="relax-game squeeze-game">
-            <div className="game-heading"><span><MagicWandIcon /></span><div><h2>脆皮捏捏乐</h2><p>轻点软团，把紧绷一点点捏走</p></div></div>
-            <button className="squishy" onClick={() => setSqueezeCount((value) => value + 1)} aria-label="捏一下软团"><i /><i /><i /></button>
-            <p className="game-feedback">{squeezeCount < 1 ? "准备好就轻轻捏一下" : squeezeCount < 8 ? `已经松开 ${squeezeCount} 次` : "今天的压力，已经松开一点了"}</p>
-            {squeezeCount ? <button className="game-reset" onClick={() => setSqueezeCount(0)}><ResetIcon />重新开始</button> : null}
-          </article>
-          <article className="relax-game dissolve-game">
-            <div className="game-heading"><span><HeartIcon /></span><div><h2>坏情绪消散</h2><p>点掉漂浮的情绪泡泡，不必解释它们</p></div></div>
-            <div className="dissolve-field" aria-live="polite">
-              {dissolveItems.map((item) => <button key={item} className={`emotion-bubble bubble-${item}`} aria-label="让一个坏情绪泡泡消散" onClick={() => setDissolveItems((current) => current.filter((value) => value !== item))} />)}
-              {!dissolveItems.length ? <div className="clear-sky"><StarIcon /><strong>云散开了一点</strong><span>你不需要一直抓住这些感受。</span></div> : null}
-            </div>
-            <button className="game-reset" onClick={() => setDissolveItems([0, 1, 2, 3, 4, 5])}><ResetIcon />重新飘来</button>
-          </article>
+        {activeView === "relax" ? <section className="relax-page coming-soon-page" aria-label="解压小游戏敬请期待">
+          <div className="sleeping-scene" aria-hidden="true"><i /><i /><i /></div>
+          <img className="sleeping-xiaoyu" src={sleepingImage} alt="抱着心光休眠的小屿" width="640" height="640" loading="eager" decoding="async" fetchPriority="high" />
+          <div className="coming-soon-copy"><span>小屿正在准备新的放松空间</span><h1>解压小岛<br />敬请期待</h1><p>脆皮捏捏乐和坏情绪消散正在慢慢长出来。</p></div>
+          <div className="coming-game-pills" aria-label="即将推出的游戏"><span>脆皮捏捏乐</span><span>坏情绪消散</span></div>
         </section> : null}
 
         <nav className="bottom-nav" aria-label="主要功能">
@@ -481,7 +492,7 @@ export default function Prototype() {
 
           <section><label>此刻的感受</label><Carousel className="mood-picker" contentClassName="mood-picker-track" ariaLabel="选择此刻的感受，左右滑动查看更多">{moods.map((item) => <button key={item.id} className={mood === item.id ? "is-selected" : ""} onClick={() => setMood(item.id)}><MoodCloud source={item.sprite} index={item.spriteIndex} /><small>{item.label}</small></button>)}</Carousel></section>
 
-          <section><label>添加图片或语音</label><div className="attachment-actions"><button onClick={() => imageInputRef.current?.click()}><ImageIcon />图片 <small>{images.length}/3</small></button><button onClick={() => audioInputRef.current?.click()}><SpeakerLoudIcon />上传语音</button><button className={recording ? "is-recording" : ""} onClick={recording ? stopRecording : startRecording}><span className="record-dot" />{recording ? `停止 ${recordSeconds}s` : "直接录音"}</button></div><input ref={imageInputRef} hidden type="file" accept="image/*" multiple onChange={(event) => { void addImages(event.target.files); event.target.value = ""; }} /><input ref={audioInputRef} hidden type="file" accept="audio/*" onChange={(event) => { void addAudioFile(event.target.files?.[0]); event.target.value = ""; }} />
+          <section><label>添加图片或语音</label><div className="attachment-actions"><button onClick={() => imageInputRef.current?.click()}><ImageIcon />图片 <small>{images.length}/3 · 单张≤10MB</small></button><button onClick={() => audioInputRef.current?.click()}><SpeakerLoudIcon />上传语音</button><button className={recording ? "is-recording" : ""} onClick={recording ? stopRecording : startRecording}><span className="record-dot" />{recording ? `停止 ${recordSeconds}s` : "直接录音"}</button></div><input ref={imageInputRef} hidden type="file" accept="image/*" multiple onChange={(event) => { void addImages(event.target.files); event.target.value = ""; }} /><input ref={audioInputRef} hidden type="file" accept="audio/*" onChange={(event) => { void addAudioFile(event.target.files?.[0]); event.target.value = ""; }} />
             {images.length ? <div className="image-previews">{images.map((image, index) => <figure key={`${image.name}-${index}`}><img src={image.dataUrl} alt={image.name} /><button aria-label={`移除${image.name}`} onClick={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Cross2Icon /></button></figure>)}</div> : null}
             {audio ? <div className="audio-preview"><SpeakerLoudIcon /><div><strong>{audio.name}</strong><audio controls src={audio.dataUrl} /></div><button aria-label="移除语音" onClick={() => setAudio(undefined)}><Cross2Icon /></button></div> : null}
           </section>
