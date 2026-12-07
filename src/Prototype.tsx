@@ -66,9 +66,9 @@ type ChatMessage = { id: string; role: "assistant" | "user"; text: string };
 const STORAGE_KEY = "xinyu-notes-v2";
 const PROFILE_KEY = "xinyu-profile-v3";
 
-const assistantImage = assetUrl("characters/xiaoyu-assistant.webp");
-const welcomeImage = assetUrl("characters/xiaoyu-welcome.webp");
-const sleepingImage = assetUrl("characters/xiaoyu-sleeping.webp");
+const assistantImage = assetUrl("characters/xiaoyu-assistant.png");
+const welcomeImage = assetUrl("characters/xiaoyu-welcome.png");
+const sleepingImage = assetUrl("characters/xiaoyu-sleeping.png");
 
 function loadNotes(): Note[] {
   try {
@@ -417,6 +417,7 @@ export default function Prototype() {
   }
 
   return (
+    <>
     <MobileScroll className="app-screen">
       <main className={`xinyu-shell view-${activeView}`} aria-label="心屿">
         <header className="topbar">
@@ -469,19 +470,11 @@ export default function Prototype() {
           </form>
         </section> : null}
 
-        {activeView === "relax" ? <section className="relax-page coming-soon-page" aria-label="解压小游戏敬请期待">
+        {activeView === "relax" ? <section className="relax-page coming-soon-page" aria-label="疗愈小游戏敬请期待">
           <div className="sleeping-scene" aria-hidden="true"><i /><i /><i /></div>
           <img className="sleeping-xiaoyu" src={sleepingImage} alt="抱着心光休眠的小屿" width="640" height="640" loading="eager" decoding="async" fetchPriority="high" />
-          <div className="coming-soon-copy"><span>小屿正在准备新的放松空间</span><h1>解压小岛<br />敬请期待</h1><p>脆皮捏捏乐和坏情绪消散正在慢慢长出来。</p></div>
-          <div className="coming-game-pills" aria-label="即将推出的游戏"><span>脆皮捏捏乐</span><span>坏情绪消散</span></div>
+          <div className="coming-soon-copy"><span>小屿正在准备新的放松空间</span><h1>疗愈小岛<br />敬请期待</h1></div>
         </section> : null}
-
-        <nav className="bottom-nav" aria-label="主要功能">
-          <button className={activeView === "islands" && !timelineOpen && !profileOpen ? "is-current" : ""} onClick={() => changeView("islands")}><HomeIcon /><span>岛屿</span></button>
-          <button className={timelineOpen ? "is-current" : ""} onClick={() => setTimelineOpen(true)}><ClockIcon /><span>记录</span></button>
-          <button className={activeView === "assistant" ? "is-current" : ""} onClick={() => changeView("assistant")}><ChatBubbleIcon /><span>助手</span></button>
-          <button className={activeView === "relax" ? "is-current" : ""} onClick={() => changeView("relax")}><MagicWandIcon /><span>解压</span></button>
-        </nav>
 
         {flightCloud ? <div className="success-flight" role="status" aria-label="记录保存成功"><MoodCloud source={flightCloud.sprite} index={flightCloud.spriteIndex} /></div> : null}
       </main>
@@ -529,6 +522,13 @@ export default function Prototype() {
         <div className="total-memory"><strong>{notes.length}</strong><span>全部记录</span></div><div className="island-stats">{islands.map((island, index) => <button key={island.name} onClick={() => { setProfileOpen(false); changeView("islands"); goTo(index); }}><span>{island.name}</span><strong>{notes.filter((item) => item.island === index).length}</strong></button>)}</div>
       </div></BottomSheet>
     </MobileScroll>
+
+    <nav className="bottom-nav" aria-label="主要功能">
+      <button className={activeView === "islands" && !timelineOpen && !profileOpen ? "is-current" : ""} onClick={() => changeView("islands")}><HomeIcon /><span>岛屿</span></button>
+      <button className={timelineOpen ? "is-current" : ""} onClick={() => setTimelineOpen(true)}><ClockIcon /><span>记录</span></button>
+      <button className={activeView === "assistant" ? "is-current" : ""} onClick={() => changeView("assistant")}><ChatBubbleIcon /><span>助手</span></button>
+      <button className={activeView === "relax" ? "is-current" : ""} onClick={() => changeView("relax")}><MagicWandIcon /><span>疗愈</span></button>
+    </nav>
+    </>
   );
 }
-
