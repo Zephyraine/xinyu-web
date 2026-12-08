@@ -33,7 +33,7 @@ const moods = [
   { id: "bright", label: "明媚", sprite: "base", spriteIndex: 0 },
   { id: "calm", label: "平静", sprite: "base", spriteIndex: 1 },
   { id: "warm", label: "温暖", sprite: "base", spriteIndex: 2 },
-  { id: "tired", label: "疲惫", sprite: "base", spriteIndex: 3 },
+  { id: "sad", label: "伤心", sprite: "base", spriteIndex: 3 },
   { id: "anxious", label: "焦虑", sprite: "base", spriteIndex: 4 },
   { id: "angry", label: "愤怒", sprite: "extra", spriteIndex: 0 },
   { id: "fearful", label: "恐惧", sprite: "extra", spriteIndex: 1 },
@@ -54,13 +54,14 @@ type Note = {
   audio?: Attachment;
   feedback?: string;
 };
+type StoredNote = Omit<Note, "mood"> & { mood: MoodId | "tired" };
 
 type ViewId = "islands" | "assistant" | "relax";
 type UserProfile = {
   name: string;
   stage: "高中" | "本科" | "研究生" | "其他";
-  supportMode: "先听我说" | "帮我梳理" | "给我一点行动建议";
 };
+type SupportNeed = "安放情绪" | "说出感受" | "理清困扰" | "迈出一步";
 type ChatMessage = { id: string; role: "assistant" | "user"; text: string };
 
 const STORAGE_KEY = "xinyu-notes-v2";
@@ -69,13 +70,30 @@ const PROFILE_KEY = "xinyu-profile-v3";
 const assistantImage = assetUrl("characters/xiaoyu-assistant.png");
 const welcomeImage = assetUrl("characters/xiaoyu-welcome.png");
 const sleepingImage = assetUrl("characters/xiaoyu-sleeping.png");
+const chatApiUrl = import.meta.env.VITE_XINYU_CHAT_API_URL ?? "https://xinyu-chat-dtdvjgvahp.cn-shanghai.fcapp.run";
+const supportNeeds: Array<{ id: SupportNeed; detail: string }> = [
+  { id: "安放情绪", detail: "先慢下来，不急着讲清楚" },
+  { id: "说出感受", detail: "先听我说，不急着给建议" },
+  { id: "理清困扰", detail: "陪我看看事情为什么卡住" },
+  { id: "迈出一步", detail: "一起找到一个能做到的小动作" },
+];
 
 function loadNotes(): Note[] {
   try {
     const current = window.localStorage.getItem(STORAGE_KEY);
-    if (current) return JSON.parse(current) as Note[];
+    if (current) {
+      return (JSON.parse(current) as StoredNote[]).map((note) => ({
+        ...note,
+        mood: note.mood === "tired" ? "sad" : note.mood,
+      }));
+    }
     const legacy = window.localStorage.getItem("xinyu-notes-v1");
-    return legacy ? (JSON.parse(legacy) as Note[]) : [];
+    return legacy
+      ? (JSON.parse(legacy) as StoredNote[]).map((note) => ({
+          ...note,
+          mood: note.mood === "tired" ? "sad" : note.mood,
+        }))
+      : [];
   } catch {
     return [];
   }
@@ -136,7 +154,7 @@ function MoodCloud({ source, index, compact = false }: { source: "base" | "extra
 function buildDemoFeedback(item: Note) {
   const islandName = islands[item.island].name;
   const moodLabel = moods.find((entry) => entry.id === item.mood)?.label ?? "此刻";
-  if (["tired", "anxious", "fearful", "angry"].includes(item.mood)) {
+  if (["sad", "anxious", "fearful", "angry"].includes(item.mood)) {
     return `我留意到你把这件事放在「${islandName}」岛，并将此刻描述为${moodLabel}。先不用急着解决全部问题，可以尝试写下今天最小、最可控的一步。`;
   }
   if (["bright", "warm", "excited"].includes(item.mood)) {
@@ -155,7 +173,7 @@ export default function Prototype() {
   const [profile, setProfile] = useState<UserProfile | null>(savedProfile);
   const [onboardingOpen, setOnboardingOpen] = useState(!savedProfile);
   const [arrivalPhase, setArrivalPhase] = useState<"sailing" | "form">("sailing");
-  const [profileDraft, setProfileDraft] = useState<UserProfile>(savedProfile ?? { name: "", stage: "本科", supportMode: "先听我说" });
+  const [profileDraft, setProfileDraft] = useState<UserProfile>(savedProfile ?? { name: "", stage: "本科" });
   const [note, setNote] = useState("");
   const [mood, setMood] = useState<MoodId>("calm");
   const [tags, setTags] = useState<string[]>([]);
@@ -175,6 +193,7 @@ export default function Prototype() {
   const [assistantInput, setAssistantInput] = useState("");
   const [assistantThinking, setAssistantThinking] = useState(false);
   const [assistantMessages, setAssistantMessages] = useState<ChatMessage[]>([]);
+  const [assistantNeed, setAssistantNeed] = useState<SupportNeed | null>(null);
   const slideRefs = useRef<Array<HTMLElement | null>>([]);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
@@ -190,15 +209,6 @@ export default function Prototype() {
       setStorageError("本地空间不足，请删除部分大附件后重试。文字记录仍保留在当前页面。 ");
     }
   }, [notes]);
-
-  useEffect(() => {
-    if (!profile || assistantMessages.length) return;
-    setAssistantMessages([{
-      id: "welcome",
-      role: "assistant",
-      text: `${profile.name}，你好，我是小屿。这里不用急着把感受说得很完整。你可以从今天最占心的一件小事开始，我会按“${profile.supportMode}”的方式陪你。`,
-    }]);
-  }, [profile, assistantMessages.length]);
 
   useEffect(() => {
     if (!onboardingOpen || arrivalPhase !== "sailing") return;
@@ -361,34 +371,53 @@ export default function Prototype() {
     setProfile(next);
     setProfileDraft(next);
     setAssistantMessages([]);
+    setAssistantNeed(null);
     setOnboardingOpen(false);
   };
 
-  const buildAssistantReply = (text: string) => {
-    const name = profile?.name || "你";
-    const mode = profile?.supportMode ?? "先听我说";
-    if (/考试|作业|学习|成绩|论文|实习|工作/.test(text)) {
-      return `${name}，听起来这件事让你承受了不少学业或前途上的压力。先不用把一次结果等同于全部能力。${mode === "给我一点行动建议" ? "如果愿意，我们可以先找出今天最小、最可控的一步。" : "你最难受的是结果本身，还是担心别人如何看待你？"}`;
-    }
-    if (/室友|朋友|同学|关系|恋爱|家人|孤独/.test(text)) {
-      return `${name}，关系里的不确定和被忽略感确实会让人敏感。你的感受值得被认真对待，但我们也不急着替对方下结论。你愿意告诉我，哪一个瞬间最让你觉得自己没有被看见？`;
-    }
-    if (/焦虑|害怕|难过|烦|累|崩溃|迷茫/.test(text)) {
-      return `${name}，我听见这份${/迷茫/.test(text) ? "找不到方向的感觉" : "不太容易承受的情绪"}了。现在不必马上把它解决。你希望我先陪你把事情理清楚，还是一起找一个能让今天轻一点的小动作？`;
-    }
-    return `${name}，谢谢你把这件事告诉我。我会先不评价它。对你来说，这段经历里最想被理解的部分是什么？`;
+  const chooseAssistantNeed = (need: SupportNeed) => {
+    const openings: Record<SupportNeed, string> = {
+      安放情绪: "好，我们先不急着把事情讲清楚。感受一下此刻身体哪里最紧绷，然后告诉我：现在这份情绪更像焦虑、难过，还是别的什么？",
+      说出感受: "好，我先听你说，不急着分析，也不急着给建议。你可以从此刻最想说的那一句开始。",
+      理清困扰: "好，我们慢慢把它理清。你可以先告诉我：最近发生了什么，让这件事一直留在心里？",
+      迈出一步: "好，我们不追求一下子解决全部问题，只找一个现在做得到的小动作。你最想先改变哪一件事？",
+    };
+    setAssistantNeed(need);
+    setAssistantMessages([{ id: crypto.randomUUID(), role: "assistant", text: openings[need] }]);
   };
 
-  const sendAssistantMessage = (preset?: string) => {
-    const text = (preset ?? assistantInput).trim();
-    if (!text || assistantThinking) return;
-    setAssistantMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", text }]);
+  const sendAssistantMessage = async () => {
+    const text = assistantInput.trim();
+    if (!text || assistantThinking || !assistantNeed) return;
+    const nextMessages = [...assistantMessages, { id: crypto.randomUUID(), role: "user" as const, text }];
+    setAssistantMessages(nextMessages);
     setAssistantInput("");
     setAssistantThinking(true);
-    window.setTimeout(() => {
-      setAssistantMessages((current) => [...current, { id: crypto.randomUUID(), role: "assistant", text: buildAssistantReply(text) }]);
+    try {
+      const response = await fetch(chatApiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nickname: profile?.name || "同学",
+          stage: profile?.stage === "高中" ? "高中后期" : profile?.stage,
+          supportMode: assistantNeed,
+          messages: nextMessages.map((message) => ({ role: message.role, content: message.text })),
+        }),
+      });
+      const result = await response.json() as { reply?: string; error?: string };
+      if (!response.ok || !result.reply) throw new Error(result.error || "小屿暂时没有回应");
+      setAssistantMessages((current) => [...current, { id: crypto.randomUUID(), role: "assistant", text: result.reply! }]);
+    } catch (error) {
+      setAssistantMessages((current) => [...current, {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        text: error instanceof Error && error.message !== "Failed to fetch"
+          ? error.message
+          : "连接暂时有些不稳定。你刚才的话还在这里，可以稍后再试一次。",
+      }]);
+    } finally {
       setAssistantThinking(false);
-    }, 650);
+    }
   };
 
   if (onboardingOpen) {
@@ -408,7 +437,6 @@ export default function Prototype() {
             <select id="profile-stage" value={profileDraft.stage} onChange={(event) => setProfileDraft((current) => ({ ...current, stage: event.target.value as UserProfile["stage"] }))}>
               <option>高中</option><option>本科</option><option>研究生</option><option>其他</option>
             </select>
-            <fieldset><legend>希望小屿怎样陪你？</legend><div className="support-options">{(["先听我说", "帮我梳理", "给我一点行动建议"] as const).map((mode) => <button type="button" key={mode} className={profileDraft.supportMode === mode ? "is-selected" : ""} onClick={() => setProfileDraft((current) => ({ ...current, supportMode: mode }))}>{mode}</button>)}</div></fieldset>
             <button className="onboarding-submit" onClick={saveProfile} disabled={!profileDraft.name.trim()}>进入我的心屿</button>
           </div>
         </section> : null}
@@ -417,8 +445,8 @@ export default function Prototype() {
   }
 
   return (
-    <>
-    <MobileScroll className="app-screen">
+        <>
+<MobileScroll className="app-screen">
       <main className={`xinyu-shell view-${activeView}`} aria-label="心屿">
         <header className="topbar">
           <button className="brand-mark" aria-label="回到岛屿" onClick={() => { changeView("islands"); goTo(0); }}>心屿</button>
@@ -451,30 +479,33 @@ export default function Prototype() {
         </> : null}
 
         {activeView === "assistant" ? <section className="assistant-page" aria-label="小屿智能助手">
-          <header className="assistant-hero">
+          <header className={`assistant-hero ${assistantNeed ? "is-compact" : ""}`}>
             <img src={assistantImage} alt="小屿智能助手" width="152" height="152" loading="eager" decoding="async" fetchPriority="high" />
-            <div><h1>{profile?.name ? `${profile.name}，我在听` : "慢慢说，我在听"}</h1><p>今天最想从哪件事说起？</p></div>
+            <div><h1>{assistantNeed ? `${profile?.name || "你"}，我在听` : `${profile?.name || "你"}，此刻你更需要什么？`}</h1><p>{assistantNeed ? `当前：${assistantNeed}` : "不用想得太复杂，选一个最接近现在的就好。"}</p></div>
           </header>
-          <div className="assistant-quick" aria-label="快捷开场">
-            {["最近有点焦虑", "帮我梳理一件事", "我只想被听见"].map((prompt) => <button key={prompt} onClick={() => sendAssistantMessage(prompt)}>{prompt}</button>)}
-          </div>
-          <div className="chat-thread" aria-live="polite">
+          {!assistantNeed ? <div className="assistant-needs" aria-label="选择此刻的需要">
+            {supportNeeds.map((need) => <button key={need.id} onClick={() => chooseAssistantNeed(need.id)}><strong>{need.id}</strong><span>{need.detail}</span></button>)}
+          </div> : <button className="change-support-need" onClick={() => { setAssistantNeed(null); setAssistantMessages([]); }}>换一种陪伴方式</button>}
+          {assistantNeed ? <div className="chat-thread" aria-live="polite">
             {assistantMessages.map((message) => <article key={message.id} className={`chat-message is-${message.role}`}>
               {message.role === "assistant" ? <img src={assistantImage} alt="" width="50" height="50" /> : null}<p>{message.text}</p>
             </article>)}
             {assistantThinking ? <article className="chat-message is-assistant"><img src={assistantImage} alt="" width="50" height="50" /><p className="thinking-copy"><i /><i /><i />小屿正在听</p></article> : null}
-          </div>
-          <form className="assistant-composer" onSubmit={(event) => { event.preventDefault(); sendAssistantMessage(); }}>
+          </div> : null}
+          {assistantNeed ? <form className="assistant-composer" onSubmit={(event) => { event.preventDefault(); void sendAssistantMessage(); }}>
             <textarea value={assistantInput} onChange={(event) => setAssistantInput(event.target.value)} placeholder="把此刻最想说的一句话留给小屿……" maxLength={400} rows={2} />
             <button type="submit" disabled={!assistantInput.trim() || assistantThinking} aria-label="发送给小屿"><PaperPlaneIcon /></button>
-          </form>
+          </form> : null}
         </section> : null}
 
         {activeView === "relax" ? <section className="relax-page coming-soon-page" aria-label="疗愈小游戏敬请期待">
           <div className="sleeping-scene" aria-hidden="true"><i /><i /><i /></div>
           <img className="sleeping-xiaoyu" src={sleepingImage} alt="抱着心光休眠的小屿" width="640" height="640" loading="eager" decoding="async" fetchPriority="high" />
           <div className="coming-soon-copy"><span>小屿正在准备新的放松空间</span><h1>疗愈小岛<br />敬请期待</h1></div>
+          
         </section> : null}
+
+        
 
         {flightCloud ? <div className="success-flight" role="status" aria-label="记录保存成功"><MoodCloud source={flightCloud.sprite} index={flightCloud.spriteIndex} /></div> : null}
       </main>
@@ -518,17 +549,17 @@ export default function Prototype() {
       </BottomSheet>
 
       <BottomSheet open={profileOpen} onOpenChange={setProfileOpen} title="我的心屿" description="六座岛记录着生活不同方向的变化。" snap={0.72}><div className="profile-summary">
-        <div className="profile-card"><img src={assistantImage} alt="小屿" width="72" height="72" /><div><small>{profile?.stage ?? "在校青年"}</small><strong>{profile?.name || "还没有设置称呼"}</strong><span>{profile?.supportMode ?? "选择你喜欢的陪伴方式"}</span></div><button onClick={() => { setProfileOpen(false); setArrivalPhase("form"); setOnboardingOpen(true); }}>修改</button></div>
+        <div className="profile-card"><img src={assistantImage} alt="小屿" width="72" height="72" /><div><small>{profile?.stage ?? "在校青年"}</small><strong>{profile?.name || "还没有设置称呼"}</strong><span>每次对话前选择此刻需要</span></div><button onClick={() => { setProfileOpen(false); setArrivalPhase("form"); setOnboardingOpen(true); }}>修改</button></div>
         <div className="total-memory"><strong>{notes.length}</strong><span>全部记录</span></div><div className="island-stats">{islands.map((island, index) => <button key={island.name} onClick={() => { setProfileOpen(false); changeView("islands"); goTo(index); }}><span>{island.name}</span><strong>{notes.filter((item) => item.island === index).length}</strong></button>)}</div>
       </div></BottomSheet>
     </MobileScroll>
 
-    <nav className="bottom-nav" aria-label="主要功能">
-      <button className={activeView === "islands" && !timelineOpen && !profileOpen ? "is-current" : ""} onClick={() => changeView("islands")}><HomeIcon /><span>岛屿</span></button>
-      <button className={timelineOpen ? "is-current" : ""} onClick={() => setTimelineOpen(true)}><ClockIcon /><span>记录</span></button>
-      <button className={activeView === "assistant" ? "is-current" : ""} onClick={() => changeView("assistant")}><ChatBubbleIcon /><span>助手</span></button>
-      <button className={activeView === "relax" ? "is-current" : ""} onClick={() => changeView("relax")}><MagicWandIcon /><span>疗愈</span></button>
-    </nav>
+<nav className="bottom-nav" aria-label="主要功能">
+          <button className={activeView === "islands" && !timelineOpen && !profileOpen ? "is-current" : ""} onClick={() => changeView("islands")}><HomeIcon /><span>岛屿</span></button>
+          <button className={timelineOpen ? "is-current" : ""} onClick={() => setTimelineOpen(true)}><ClockIcon /><span>记录</span></button>
+          <button className={activeView === "assistant" ? "is-current" : ""} onClick={() => changeView("assistant")}><ChatBubbleIcon /><span>助手</span></button>
+          <button className={activeView === "relax" ? "is-current" : ""} onClick={() => changeView("relax")}><MagicWandIcon /><span>疗愈</span></button>
+        </nav>
     </>
   );
 }

@@ -233,6 +233,17 @@ button { color: inherit; }
 .assistant-hero small { color: #7d7194; font-size: 12px; letter-spacing: 0.05em; }
 .assistant-hero h1 { margin: 7px 0 8px; font-family: var(--font-display); font-size: 25px; font-weight: 400; line-height: 1.2; }
 .assistant-hero p { margin: 0; color: var(--muted-ink); font-size: 14px; line-height: 1.65; }
+.assistant-hero.is-compact { grid-template-columns: 92px 1fr; padding-bottom: 3px; }
+.assistant-hero.is-compact img { width: 88px; height: 88px; }
+.assistant-needs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 5px 0 110px; }
+.assistant-needs button { min-height: 112px; padding: 17px 15px; border: 1px solid rgba(46, 71, 110, 0.11); border-radius: 24px; background: rgba(255, 255, 255, 0.7); color: var(--ink); text-align: left; box-shadow: 0 12px 28px rgba(51, 68, 102, 0.06); }
+.assistant-needs button:nth-child(1) { background: linear-gradient(145deg, rgba(235, 241, 251, 0.86), rgba(247, 242, 249, 0.72)); }
+.assistant-needs button:nth-child(2) { background: linear-gradient(145deg, rgba(251, 243, 244, 0.86), rgba(246, 240, 250, 0.72)); }
+.assistant-needs button:nth-child(3) { background: linear-gradient(145deg, rgba(240, 246, 246, 0.88), rgba(237, 241, 251, 0.72)); }
+.assistant-needs button:nth-child(4) { background: linear-gradient(145deg, rgba(250, 246, 232, 0.88), rgba(248, 239, 246, 0.72)); }
+.assistant-needs strong { display: block; margin-bottom: 9px; font-family: var(--font-display); font-size: 20px; font-weight: 400; }
+.assistant-needs span { display: block; color: #718098; font-size: 12px; line-height: 1.55; }
+.change-support-need { display: block; margin: 0 0 3px auto; padding: 6px 10px; border: 0; background: transparent; color: #71809a; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .assistant-boundary { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0 14px; padding: 10px 12px; border: 1px solid rgba(107, 94, 137, 0.1); border-radius: 14px; background: rgba(244, 239, 248, 0.58); color: #6e6682; font-size: 12px; line-height: 1.55; }
 .assistant-boundary svg { flex: 0 0 auto; margin-top: 2px; }
 .assistant-quick { display: flex; gap: 8px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px 2px 5px; scrollbar-width: none; }
@@ -244,7 +255,7 @@ button { color: inherit; }
 .chat-message p { max-width: 82%; margin: 0; padding: 11px 13px; border-radius: 18px 18px 18px 6px; background: rgba(255, 255, 255, 0.74); color: #405777; font-size: 14px; line-height: 1.65; box-shadow: 0 7px 20px rgba(47, 68, 104, 0.06); }
 .chat-message.is-user { justify-content: flex-end; }
 .chat-message.is-user p { border-radius: 18px 18px 6px 18px; background: #284a7d; color: white; }
-.assistant-composer { position: sticky; z-index: 15; bottom: var(--nav-clearance); display: grid; grid-template-columns: 1fr 44px; align-items: end; gap: 8px; margin-top: auto; margin-bottom: 0; padding: 9px; border: 1px solid rgba(255, 255, 255, 0.88); border-radius: 19px; background: rgba(250, 250, 249, 0.94); box-shadow: 0 10px 25px rgba(43, 61, 96, 0.11); backdrop-filter: blur(18px); }
+.assistant-composer { position: sticky; z-index: 15; bottom: var(--nav-clearance); margin-top: auto; display: grid; grid-template-columns: 1fr 44px; align-items: end; gap: 8px; margin-bottom: 0; padding: 9px; border: 1px solid rgba(255, 255, 255, 0.88); border-radius: 19px; background: rgba(250, 250, 249, 0.94); box-shadow: 0 10px 25px rgba(43, 61, 96, 0.11); backdrop-filter: blur(18px); }
 .assistant-composer textarea { min-height: 45px; max-height: 100px; resize: none; border: 0; outline: 0; padding: 4px 5px; background: transparent; color: var(--ink); font-size: 14px; line-height: 1.5; }
 .assistant-composer button { display: grid; width: 42px; height: 42px; place-items: center; border: 0; border-radius: 14px; background: var(--ink); color: white; }
 .assistant-composer button:disabled { opacity: 0.3; }
@@ -264,6 +275,7 @@ button { color: inherit; }
 .coming-soon-copy > span { color: #837491; font-size: 12px; letter-spacing: .08em; }
 .coming-soon-copy h1 { margin: 9px 0 10px; font-family: var(--font-display); font-size: 34px; font-weight: 400; line-height: 1.3; letter-spacing: .05em; }
 .coming-soon-copy p { max-width: 310px; margin: 0 auto; color: var(--muted-ink); font-size: 14px; line-height: 1.75; }
+
 .relax-page > header { padding: 0 4px 18px; }
 .relax-page > header small { color: #8a7298; font-size: 12px; letter-spacing: 0.12em; }
 .relax-page > header h1 { margin: 8px 0; font-family: var(--font-display); font-size: 31px; font-weight: 400; }
