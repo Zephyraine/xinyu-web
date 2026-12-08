@@ -190,6 +190,8 @@ export default function Prototype() {
   const [activeView, setActiveView] = useState<ViewId>("islands");
   const [composerOpen, setComposerOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [detailDeletePending, setDetailDeletePending] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(savedProfile);
   const [onboardingOpen, setOnboardingOpen] = useState(!savedProfile);
@@ -329,6 +331,19 @@ export default function Prototype() {
         : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   }, [notes, query, recordSort, recordIsland, recordMood]);
 
+  const selectedNote = selectedNoteId ? notes.find((item) => item.id === selectedNoteId) ?? null : null;
+  const selectedNoteMood = selectedNote ? moods.find((entry) => entry.id === selectedNote.mood) ?? moods[1] : moods[1];
+
+  const openNote = (id: string) => {
+    setDetailDeletePending(false);
+    setSelectedNoteId(id);
+  };
+
+  const closeNote = () => {
+    setSelectedNoteId(null);
+    setDetailDeletePending(false);
+  };
+
   const goTo = (index: number) => {
     const next = Math.max(0, Math.min(islands.length - 1, index));
     const track = document.querySelector<HTMLElement>(".island-carousel");
@@ -426,7 +441,10 @@ export default function Prototype() {
     resetComposer();
   };
 
-  const deleteNote = (id: string) => setNotes((current) => current.filter((item) => item.id !== id));
+  const deleteNote = (id: string) => {
+    setNotes((current) => current.filter((item) => item.id !== id));
+    if (selectedNoteId === id) closeNote();
+  };
   const flightCloud = flightMood ? moods.find((item) => item.id === flightMood) : undefined;
 
   const changeView = (view: ViewId) => {
@@ -799,9 +817,50 @@ export default function Prototype() {
         <div className="timeline-list">
           {filteredNotes.length ? filteredNotes.map((item) => {
             const itemMood = moods.find((entry) => entry.id === item.mood) ?? moods[1];
-            return <article className="timeline-note" key={item.id}><div className="timeline-meta"><MoodCloud source={itemMood.sprite} index={itemMood.spriteIndex} compact />{islands[item.island].name}<time>{formatDate(item.createdAt)}</time></div>{item.text ? <p>{item.text}</p> : null}{item.tags?.length ? <div className="note-tags">{item.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div> : null}{item.images?.length ? <div className="note-images">{item.images.map((image, index) => <img key={`${image.name}-${index}`} src={image.dataUrl} alt={image.name} />)}</div> : null}{item.audio ? <audio className="note-audio" controls src={item.audio.dataUrl} /> : null}{item.feedback ? <blockquote><StarIcon />{item.feedback}</blockquote> : null}<button onClick={() => deleteNote(item.id)}>删除</button></article>;
+            return <article
+              className="timeline-note"
+              key={item.id}
+              onClick={(event) => {
+                const target = event.target as HTMLElement;
+                if (target.closest("button, audio, a")) return;
+                openNote(item.id);
+              }}
+            >
+              <div className="timeline-meta"><MoodCloud source={itemMood.sprite} index={itemMood.spriteIndex} compact />{islands[item.island].name}<time>{formatDate(item.createdAt)}</time></div>
+              {item.text ? <p>{item.text}</p> : null}
+              {item.tags?.length ? <div className="note-tags">{item.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div> : null}
+              {item.images?.length ? <div className="note-images">{item.images.map((image, index) => <img key={`${image.name}-${index}`} src={image.dataUrl} alt={image.name} />)}</div> : null}
+              {item.audio ? <audio className="note-audio" controls src={item.audio.dataUrl} /> : null}
+              {item.feedback ? <blockquote><StarIcon />{item.feedback}</blockquote> : null}
+              <div className="timeline-note-actions">
+                <button type="button" onClick={(event) => { event.stopPropagation(); openNote(item.id); }}>查看</button>
+                <button type="button" onClick={(event) => { event.stopPropagation(); deleteNote(item.id); }}>删除</button>
+              </div>
+            </article>;
           }) : <div className="empty-state"><ClockIcon /><p>{query || recordIsland !== "all" || recordMood !== "all" ? "没有找到相关记录" : "还没有记录"}</p><span>{query || recordIsland !== "all" || recordMood !== "all" ? "换个筛选条件试试。" : "从一件很小的事开始就好。"}</span></div>}
         </div>
+      </BottomSheet>
+
+      <BottomSheet open={Boolean(selectedNote)} onOpenChange={(open) => { if (!open) closeNote(); }} title="记录详情" description="这一页，慢慢看。" snap={0.92}>
+        {selectedNote ? <div className="note-detail">
+          <div className="note-detail-head">
+            <div className="note-detail-mood">
+              <MoodCloud source={selectedNoteMood.sprite} index={selectedNoteMood.spriteIndex} />
+              <div><strong>{selectedNoteMood.label}</strong><span>{islands[selectedNote.island].name}</span></div>
+            </div>
+            <time>{formatDate(selectedNote.createdAt)}</time>
+          </div>
+          {selectedNote.text ? <p className="note-detail-text">{selectedNote.text}</p> : null}
+          {selectedNote.images?.length ? <div className="note-detail-images">{selectedNote.images.map((image, index) => <img key={`${image.name}-${index}`} src={image.dataUrl} alt={image.name} />)}</div> : null}
+          {selectedNote.audio ? <div className="note-detail-audio"><SpeakerLoudIcon /><audio controls src={selectedNote.audio.dataUrl} /></div> : null}
+          {selectedNote.tags?.length ? <div className="note-tags">{selectedNote.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div> : null}
+          {selectedNote.feedback ? <blockquote className="note-detail-feedback"><StarIcon />{selectedNote.feedback}</blockquote> : null}
+          <div className="note-detail-actions">
+            {detailDeletePending
+              ? <div className="note-detail-confirm"><span>删除这条记录？</span><button type="button" onClick={() => deleteNote(selectedNote.id)}>删除</button><button type="button" onClick={() => setDetailDeletePending(false)}>取消</button></div>
+              : <button type="button" onClick={() => setDetailDeletePending(true)}>删除这条记录</button>}
+          </div>
+        </div> : null}
       </BottomSheet>
 
       <BottomSheet open={profileOpen} onOpenChange={setProfileOpen} title="我的心屿" description="六座岛记录着生活不同方向的变化。" snap={0.72}><div className="profile-summary">
