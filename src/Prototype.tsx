@@ -17,6 +17,21 @@ import {
   StarIcon,
 } from "@radix-ui/react-icons";
 import { BottomSheet, Carousel, MobileScroll } from "./mobile";
+import {
+  addMessage,
+  buildApiMessages,
+  buildRollingSummary,
+  createConversation,
+  deleteConversation,
+  exportAll,
+  getMessages,
+  importAll,
+  listConversations,
+  updateConversation,
+  type StoredChatMessage,
+  type StoredConversation,
+  type SupportNeed,
+} from "./chatStore";
 
 const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`;
 
@@ -61,11 +76,17 @@ type UserProfile = {
   name: string;
   stage: "高中" | "本科" | "研究生" | "其他";
 };
-type SupportNeed = "安放情绪" | "说出感受" | "理清困扰" | "迈出一步";
-type ChatMessage = { id: string; role: "assistant" | "user"; text: string };
-
 const STORAGE_KEY = "xinyu-notes-v2";
 const PROFILE_KEY = "xinyu-profile-v3";
+const ACTIVE_CONVERSATION_KEY = "xinyu-active-conversation";
+const SUMMARY_THRESHOLD = 30;
+
+const OPENINGS: Record<SupportNeed, string> = {
+  安放情绪: "嗯，先不用急着讲清楚。你现在身上哪儿最紧？",
+  说出感受: "好，你说，我先听着。想到哪说到哪就行。",
+  理清困扰: "行，我们慢慢捋。最近是哪个事一直卡在心里？",
+  迈出一步: "好，不急着解决全部。先说一个你最想先动的小地方？",
+};
 
 const assistantImage = assetUrl("characters/xiaoyu-assistant.png");
 const welcomeImage = assetUrl("characters/xiaoyu-welcome.png");
@@ -192,8 +213,18 @@ export default function Prototype() {
   const [flightMood, setFlightMood] = useState<MoodId | null>(null);
   const [assistantInput, setAssistantInput] = useState("");
   const [assistantThinking, setAssistantThinking] = useState(false);
-  const [assistantMessages, setAssistantMessages] = useState<ChatMessage[]>([]);
+  const [assistantMessages, setAssistantMessages] = useState<StoredChatMessage[]>([]);
   const [assistantNeed, setAssistantNeed] = useState<SupportNeed | null>(null);
+  const [conversations, setConversations] = useState<StoredConversation[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [conversationOpen, setConversationOpen] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [importStatus, setImportStatus] = useState("");
+  const [chatError, setChatError] = useState("");
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+  const activeConversationRef = useRef<string | null>(null);
   const slideRefs = useRef<Array<HTMLElement | null>>([]);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
@@ -209,6 +240,33 @@ export default function Prototype() {
       setStorageError("本地空间不足，请删除部分大附件后重试。文字记录仍保留在当前页面。 ");
     }
   }, [notes]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const list = await listConversations();
+        if (cancelled) return;
+        setConversations(list);
+        const savedId = window.localStorage.getItem(ACTIVE_CONVERSATION_KEY);
+        if (!savedId) return;
+        const conversation = list.find((item) => item.id === savedId);
+        if (!conversation) return;
+        const messages = await getMessages(savedId);
+        if (cancelled) return;
+        setActiveConversationId(savedId);
+        setAssistantNeed(conversation.supportMode);
+        setAssistantMessages(messages);
+      } catch {
+        // IndexedDB 不可用时退化为内存会话
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    activeConversationRef.current = activeConversationId;
+  }, [activeConversationId]);
 
   useEffect(() => {
     if (!onboardingOpen || arrivalPhase !== "sailing") return;
@@ -240,6 +298,10 @@ export default function Prototype() {
     return () => observer.disconnect();
   }, []);
 
+  const conversationList = useMemo(
+    () => [...conversations].sort((a, b) => b.updatedAt - a.updatedAt),
+    [conversations],
+  );
   const activeNotes = useMemo(() => notes.filter((item) => item.island === active), [notes, active]);
   const latestNote = activeNotes[0];
   const filteredNotes = useMemo(() => {
@@ -372,27 +434,159 @@ export default function Prototype() {
     setProfileDraft(next);
     setAssistantMessages([]);
     setAssistantNeed(null);
+    setActiveConversationId(null);
+    window.localStorage.removeItem(ACTIVE_CONVERSATION_KEY);
     setOnboardingOpen(false);
   };
 
-  const chooseAssistantNeed = (need: SupportNeed) => {
-    const openings: Record<SupportNeed, string> = {
-      安放情绪: "嗯，先不用急着讲清楚。你现在身上哪儿最紧？",
-      说出感受: "好，你说，我先听着。想到哪说到哪就行。",
-      理清困扰: "行，我们慢慢捋。最近是哪个事一直卡在心里？",
-      迈出一步: "好，不急着解决全部。先说一个你最想先动的小地方？",
+  const chooseAssistantNeed = async (need: SupportNeed) => {
+    const now = Date.now();
+    const conversation: StoredConversation = {
+      id: crypto.randomUUID(),
+      title: "新对话",
+      supportMode: need,
+      createdAt: now,
+      updatedAt: now,
+      lastPreview: OPENINGS[need],
+      summary: "",
+      summaryUpToSeq: 0,
+    };
+    const opening: StoredChatMessage = {
+      id: crypto.randomUUID(),
+      conversationId: conversation.id,
+      seq: 0,
+      role: "assistant",
+      text: OPENINGS[need],
+      createdAt: now,
     };
     setAssistantNeed(need);
-    setAssistantMessages([{ id: crypto.randomUUID(), role: "assistant", text: openings[need] }]);
+    setAssistantMessages([opening]);
+    setActiveConversationId(conversation.id);
+    setChatError("");
+    setConversations((current) => [conversation, ...current]);
+    window.localStorage.setItem(ACTIVE_CONVERSATION_KEY, conversation.id);
+    try {
+      await createConversation(conversation);
+      await addMessage(opening);
+    } catch {
+      setChatError("本地存储不可用，本次对话不会保存。");
+    }
+  };
+
+  const startNewConversation = () => {
+    setActiveConversationId(null);
+    setAssistantNeed(null);
+    setAssistantMessages([]);
+    setAssistantInput("");
+    setAssistantThinking(false);
+    setConversationOpen(false);
+    setChatError("");
+    window.localStorage.removeItem(ACTIVE_CONVERSATION_KEY);
+  };
+
+  const openConversation = async (conversationId: string) => {
+    const conversation = conversations.find((item) => item.id === conversationId);
+    if (!conversation) return;
+    try {
+      const messages = await getMessages(conversationId);
+      setActiveConversationId(conversationId);
+      setAssistantNeed(conversation.supportMode);
+      setAssistantMessages(messages);
+      setAssistantInput("");
+      setAssistantThinking(false);
+      setConversationOpen(false);
+      setChatError("");
+      window.localStorage.setItem(ACTIVE_CONVERSATION_KEY, conversationId);
+    } catch {
+      setChatError("读取对话失败，请稍后再试。");
+    }
+  };
+
+  const renameConversation = async (conversationId: string) => {
+    const conversation = conversations.find((item) => item.id === conversationId);
+    if (!conversation) return;
+    const title = renameDraft.trim();
+    if (!title) return;
+    const updated = { ...conversation, title: title.slice(0, 24), updatedAt: Date.now() };
+    setConversations((current) => current.map((item) => item.id === updated.id ? updated : item));
+    setRenamingId(null);
+    try {
+      await updateConversation(updated);
+    } catch {
+      setChatError("重命名没有保存成功。");
+    }
+  };
+
+  const confirmDeleteConversation = async (conversationId: string) => {
+    setConversations((current) => current.filter((item) => item.id !== conversationId));
+    setDeletingId(null);
+    if (activeConversationId === conversationId) startNewConversation();
+    try {
+      await deleteConversation(conversationId);
+    } catch {
+      setChatError("删除没有保存成功。");
+    }
+  };
+
+  const exportChats = async () => {
+    try {
+      const data = await exportAll();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `xinyu-chats-${new Date().toISOString().slice(0, 10)}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setImportStatus(`已导出 ${data.conversations.length} 个对话、${data.messages.length} 条消息。`);
+    } catch {
+      setImportStatus("导出失败，请稍后再试。");
+    }
+  };
+
+  const importChats = async (file?: File) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const result = await importAll(JSON.parse(text));
+      const list = await listConversations();
+      setConversations(list);
+      setImportStatus(`导入完成：${result.conversations} 个对话、${result.messages} 条消息。`);
+    } catch (error) {
+      setImportStatus(error instanceof Error ? error.message : "导入失败，请检查文件。");
+    }
   };
 
   const sendAssistantMessage = async () => {
     const text = assistantInput.trim();
-    if (!text || assistantThinking || !assistantNeed) return;
-    const nextMessages = [...assistantMessages, { id: crypto.randomUUID(), role: "user" as const, text }];
+    if (!text || assistantThinking || !assistantNeed || !activeConversationId) return;
+    const conversation = conversations.find((item) => item.id === activeConversationId);
+    if (!conversation) return;
+
+    const lastSeq = assistantMessages.reduce((max, message) => Math.max(max, message.seq), 0);
+    const userMessage: StoredChatMessage = {
+      id: crypto.randomUUID(),
+      conversationId: conversation.id,
+      seq: lastSeq + 1,
+      role: "user",
+      text,
+      createdAt: Date.now(),
+    };
+    const nextMessages = [...assistantMessages, userMessage];
+    const baseConversation: StoredConversation = {
+      ...conversation,
+      title: conversation.title === "新对话" ? text.slice(0, 16) : conversation.title,
+      lastPreview: text.slice(0, 40),
+      updatedAt: Date.now(),
+    };
+
     setAssistantMessages(nextMessages);
     setAssistantInput("");
     setAssistantThinking(true);
+    setConversations((current) => current.map((item) => item.id === baseConversation.id ? baseConversation : item));
+    void addMessage(userMessage).catch(() => {});
+    void updateConversation(baseConversation).catch(() => {});
+
     try {
       const response = await fetch(chatApiUrl, {
         method: "POST",
@@ -401,22 +595,70 @@ export default function Prototype() {
           nickname: profile?.name || "同学",
           stage: profile?.stage === "高中" ? "高中后期" : profile?.stage,
           supportMode: assistantNeed,
-          messages: nextMessages.map((message) => ({ role: message.role, content: message.text })),
+          messages: buildApiMessages(nextMessages, conversation.summary || ""),
         }),
       });
       const result = await response.json() as { reply?: string; error?: string };
       if (!response.ok || !result.reply) throw new Error(result.error || "小屿暂时没有回应");
-      setAssistantMessages((current) => [...current, { id: crypto.randomUUID(), role: "assistant", text: result.reply! }]);
-    } catch (error) {
-      setAssistantMessages((current) => [...current, {
+
+      const assistantMessage: StoredChatMessage = {
         id: crypto.randomUUID(),
+        conversationId: conversation.id,
+        seq: userMessage.seq + 1,
+        role: "assistant",
+        text: result.reply,
+        createdAt: Date.now(),
+      };
+      const withReply = [...nextMessages, assistantMessage];
+      const repliedConversation: StoredConversation = {
+        ...baseConversation,
+        lastPreview: result.reply.slice(0, 40),
+        updatedAt: Date.now(),
+      };
+      if (activeConversationRef.current === conversation.id) setAssistantMessages(withReply);
+      setConversations((current) => current.map((item) => item.id === repliedConversation.id ? repliedConversation : item));
+      void addMessage(assistantMessage).catch(() => {});
+      void updateConversation(repliedConversation).catch(() => {});
+
+      if (withReply.length > SUMMARY_THRESHOLD) {
+        const cutoff = withReply.length - 12;
+        const older = withReply
+          .slice(0, cutoff)
+          .filter((message) => message.seq > (conversation.summaryUpToSeq || 0));
+        if (older.length > 0) {
+          const summary = buildRollingSummary(conversation.summary || "", older);
+          const summarizedConversation: StoredConversation = {
+            ...repliedConversation,
+            summary,
+            summaryUpToSeq: older[older.length - 1].seq,
+          };
+          setConversations((current) => current.map((item) => item.id === summarizedConversation.id ? summarizedConversation : item));
+          void updateConversation(summarizedConversation).catch(() => {});
+        }
+      }
+    } catch (error) {
+      const errorMessage: StoredChatMessage = {
+        id: crypto.randomUUID(),
+        conversationId: conversation.id,
+        seq: userMessage.seq + 1,
         role: "assistant",
         text: error instanceof Error && error.message !== "Failed to fetch"
           ? error.message
           : "连接暂时有些不稳定。你刚才的话还在这里，可以稍后再试一次。",
-      }]);
+        createdAt: Date.now(),
+      };
+      const withError = [...nextMessages, errorMessage];
+      const errorConversation: StoredConversation = {
+        ...baseConversation,
+        lastPreview: errorMessage.text.slice(0, 40),
+        updatedAt: Date.now(),
+      };
+      if (activeConversationRef.current === conversation.id) setAssistantMessages(withError);
+      setConversations((current) => current.map((item) => item.id === errorConversation.id ? errorConversation : item));
+      void addMessage(errorMessage).catch(() => {});
+      void updateConversation(errorConversation).catch(() => {});
     } finally {
-      setAssistantThinking(false);
+      if (activeConversationRef.current === conversation.id) setAssistantThinking(false);
     }
   };
 
@@ -479,13 +721,18 @@ export default function Prototype() {
         </> : null}
 
         {activeView === "assistant" ? <section className="assistant-page" aria-label="小屿智能助手">
+          <div className="assistant-toolbar">
+            <button type="button" onClick={() => setConversationOpen(true)}>对话记录</button>
+            {assistantNeed ? <button type="button" onClick={startNewConversation}>新对话</button> : null}
+          </div>
+          {chatError ? <p className="chat-note">{chatError}</p> : null}
           <header className={`assistant-hero ${assistantNeed ? "is-compact" : ""}`}>
             <img src={assistantImage} alt="小屿智能助手" width="152" height="152" loading="eager" decoding="async" fetchPriority="high" />
             <div><h1>{assistantNeed ? `${profile?.name || "你"}，我在听` : `${profile?.name || "你"}，此刻你更需要什么？`}</h1><p>{assistantNeed ? `当前：${assistantNeed}` : "不用想得太复杂，选一个最接近现在的就好。"}</p></div>
           </header>
           {!assistantNeed ? <div className="assistant-needs" aria-label="选择此刻的需要">
-            {supportNeeds.map((need) => <button key={need.id} onClick={() => chooseAssistantNeed(need.id)}><strong>{need.id}</strong><span>{need.detail}</span></button>)}
-          </div> : <button className="change-support-need" onClick={() => { setAssistantNeed(null); setAssistantMessages([]); }}>换一种陪伴方式</button>}
+            {supportNeeds.map((need) => <button key={need.id} onClick={() => { void chooseAssistantNeed(need.id); }}><strong>{need.id}</strong><span>{need.detail}</span></button>)}
+          </div> : <button className="change-support-need" onClick={startNewConversation}>换一种陪伴方式</button>}
           {assistantNeed ? <div className="chat-thread" aria-live="polite">
             {assistantMessages.map((message) => <article key={message.id} className={`chat-message is-${message.role}`}>
               {message.role === "assistant" ? <img src={assistantImage} alt="" width="50" height="50" /> : null}<p>{message.text}</p>
@@ -552,6 +799,43 @@ export default function Prototype() {
         <div className="profile-card"><img src={assistantImage} alt="小屿" width="72" height="72" /><div><small>{profile?.stage ?? "在校青年"}</small><strong>{profile?.name || "还没有设置称呼"}</strong><span>每次对话前选择此刻需要</span></div><button onClick={() => { setProfileOpen(false); setArrivalPhase("form"); setOnboardingOpen(true); }}>修改</button></div>
         <div className="total-memory"><strong>{notes.length}</strong><span>全部记录</span></div><div className="island-stats">{islands.map((island, index) => <button key={island.name} onClick={() => { setProfileOpen(false); changeView("islands"); goTo(index); }}><span>{island.name}</span><strong>{notes.filter((item) => item.island === index).length}</strong></button>)}</div>
       </div></BottomSheet>
+
+      <BottomSheet open={conversationOpen} onOpenChange={setConversationOpen} title="对话记录" description={conversationList.length ? `共 ${conversationList.length} 个对话` : "还没有对话"} snap={0.9}>
+        <div className="conversation-body">
+          <div className="conversation-tools">
+            <button type="button" onClick={startNewConversation}><PlusIcon /> 新对话</button>
+            <button type="button" onClick={() => { void exportChats(); }}>导出</button>
+            <button type="button" onClick={() => importInputRef.current?.click()}>导入</button>
+            <input ref={importInputRef} hidden type="file" accept="application/json,.json" onChange={(event) => { void importChats(event.target.files?.[0]); event.target.value = ""; }} />
+          </div>
+          {importStatus ? <p className="conversation-status">{importStatus}</p> : null}
+          <div className="conversation-list">
+            {conversationList.length ? conversationList.map((conversation) => (
+              <article className={`conversation-item ${conversation.id === activeConversationId ? "is-active" : ""}`} key={conversation.id}>
+                <button type="button" className="conversation-main" onClick={() => { void openConversation(conversation.id); }}>
+                  <strong>{conversation.title}</strong>
+                  <span>{conversation.lastPreview || "还没有消息"}</span>
+                  <time>{formatDate(new Date(conversation.updatedAt).toISOString())}</time>
+                </button>
+                <div className="conversation-row-actions">
+                  <button type="button" onClick={() => { setRenamingId(conversation.id); setRenameDraft(conversation.title); }}>重命名</button>
+                  <button type="button" onClick={() => setDeletingId(conversation.id)}>删除</button>
+                </div>
+                {renamingId === conversation.id ? <form className="conversation-rename" onSubmit={(event) => { event.preventDefault(); void renameConversation(conversation.id); }}>
+                  <input autoFocus value={renameDraft} onChange={(event) => setRenameDraft(event.target.value)} maxLength={24} />
+                  <button type="submit">保存</button>
+                  <button type="button" onClick={() => setRenamingId(null)}>取消</button>
+                </form> : null}
+                {deletingId === conversation.id ? <div className="conversation-confirm">
+                  <span>删除这个对话？</span>
+                  <button type="button" onClick={() => { void confirmDeleteConversation(conversation.id); }}>删除</button>
+                  <button type="button" onClick={() => setDeletingId(null)}>取消</button>
+                </div> : null}
+              </article>
+            )) : <div className="conversation-empty"><p>还没有对话</p><span>选一种陪伴方式，开始和小屿聊聊。</span></div>}
+          </div>
+        </div>
+      </BottomSheet>
     </MobileScroll>
 
 <nav className="bottom-nav" aria-label="主要功能">

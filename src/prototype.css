@@ -492,3 +492,33 @@ button { color: inherit; }
   .arrival-form-card > img { width: 112px; height: 112px; margin-top: -12px; margin-bottom: -15px; }
   .arrival-form-card .onboarding-form { margin-top: 10px; gap: 6px; }
 }
+
+/* Assistant conversations */
+.assistant-toolbar { display: flex; justify-content: flex-end; gap: 14px; padding: 0 2px 8px; }
+.assistant-toolbar button { padding: 2px 0; border: 0; background: none; color: #7184a1; font-size: 12px; }
+.assistant-toolbar button + button { color: var(--ink); }
+.chat-note { margin: -2px 2px 8px; color: #9a7180; font-size: 11px; line-height: 1.5; }
+
+.conversation-body { padding: 0 18px 28px; }
+.conversation-tools { display: flex; gap: 8px; padding: 4px 0 12px; }
+.conversation-tools button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 4px; padding: 9px 10px; border: 1px solid rgba(23, 52, 95, 0.1); border-radius: 12px; background: #f7f9fc; color: var(--ink); font-size: 12px; }
+.conversation-tools button:first-child { border-color: var(--ink); background: var(--ink); color: #fff; }
+.conversation-status { margin: 0 0 10px; color: #7184a1; font-size: 11px; line-height: 1.5; }
+.conversation-list { display: flex; max-height: 62vh; flex-direction: column; gap: 10px; overflow-y: auto; padding-bottom: 8px; }
+.conversation-item { padding: 12px 14px; border: 1px solid rgba(23, 52, 95, 0.08); border-radius: 18px; background: #f8f9fb; }
+.conversation-item.is-active { border-color: rgba(23, 52, 95, 0.2); background: rgba(233, 240, 250, 0.72); }
+.conversation-main { display: flex; width: 100%; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; text-align: left; }
+.conversation-main strong { color: var(--ink); font-size: 14px; font-weight: 600; }
+.conversation-main span { overflow: hidden; color: var(--muted-ink); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-main time { color: #8a96a8; font-size: 10px; }
+.conversation-row-actions { display: flex; gap: 14px; margin-top: 8px; }
+.conversation-row-actions button { padding: 0; border: 0; background: none; color: #7384a0; font-size: 11px; }
+.conversation-rename { display: flex; gap: 6px; margin-top: 8px; }
+.conversation-rename input { min-width: 0; flex: 1; padding: 6px 8px; border: 1px solid rgba(23, 52, 95, 0.14); border-radius: 9px; background: #fff; color: var(--ink); font-size: 12px; }
+.conversation-rename button,
+.conversation-confirm button { padding: 5px 9px; border: 0; border-radius: 9px; background: #e9eff8; color: var(--ink); font-size: 11px; }
+.conversation-confirm { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: #8a5b66; font-size: 11px; }
+.conversation-confirm button:first-of-type { background: #f3dfe4; color: #8a4d5a; }
+.conversation-empty { display: flex; min-height: 180px; flex-direction: column; align-items: center; justify-content: center; color: #8090a8; text-align: center; }
+.conversation-empty p { margin: 0 0 5px; font-family: var(--font-display); font-size: 18px; color: var(--ink); }
+.conversation-empty span { font-size: 11px; }
