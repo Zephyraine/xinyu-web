@@ -552,3 +552,24 @@ button { color: inherit; }
 .note-detail-confirm { display: flex; width: 100%; align-items: center; justify-content: flex-end; gap: 8px; color: #8a5b66; font-size: 11px; }
 .note-detail-confirm button { padding: 6px 11px; border: 0; border-radius: 9px; background: #f3e3e7; color: #8a4d5a; font-size: 11px; }
 .note-detail-confirm button:last-child { background: #eef1f5; color: #5f6b7c; }
+/* Record AI feedback */
+.note-feedback { margin-top: 10px; padding: 10px 12px; border: 1px solid rgba(23, 52, 95, 0.06); border-radius: 14px; background: linear-gradient(135deg, rgba(226, 232, 244, 0.58), rgba(241, 225, 231, 0.48)); }
+.note-feedback-head { display: flex; align-items: center; gap: 6px; color: #4e5b73; font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; }
+.note-feedback-head svg { color: #c39a52; }
+.note-feedback-head small { padding: 1px 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.65); color: #8a7a9a; font-size: 7.5px; font-weight: 500; letter-spacing: 0.06em; }
+.note-feedback p { margin: 6px 0 0; color: #5c5570; font-size: 10.5px; line-height: 1.7; }
+.note-feedback.is-compact p { font-size: 9.5px; }
+.note-feedback .note-feedback-foot { margin-top: 6px; color: #9a93a8; font-size: 8px; letter-spacing: 0.02em; }
+.note-feedback-pending { display: flex; align-items: center; gap: 5px; color: #7b8494 !important; }
+.note-feedback-pending i { width: 4px; height: 4px; border-radius: 50%; background: #b7a9c4; animation: feedback-dot 1.2s infinite ease-in-out; }
+.note-feedback-pending i:nth-child(2) { animation-delay: 0.15s; }
+.note-feedback-pending i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes feedback-dot { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
+.note-feedback-error button,
+.note-feedback-empty button { padding: 0; border: 0; background: none; color: #8a5b66; font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.note-detail .note-feedback { margin-top: 16px; padding: 14px 16px; border-radius: 16px; }
+.note-detail .note-feedback p { font-size: 13px; line-height: 1.8; }
+.note-detail .note-feedback-head { font-size: 11px; }
+.note-detail .note-feedback .note-feedback-foot { font-size: 8.5px; }
+.composer-ai-note { margin: 10px 0 0; color: #8a93a1; font-size: 9.5px; line-height: 1.6; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .note-feedback-pending i { animation: none; opacity: 0.7; } }

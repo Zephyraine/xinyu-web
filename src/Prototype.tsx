@@ -68,6 +68,7 @@ type Note = {
   images?: Attachment[];
   audio?: Attachment;
   feedback?: string;
+  feedbackStatus?: "pending" | "error";
 };
 type StoredNote = Omit<Note, "mood"> & { mood: MoodId | "tired" };
 
@@ -106,6 +107,7 @@ function loadNotes(): Note[] {
       return (JSON.parse(current) as StoredNote[]).map((note) => ({
         ...note,
         mood: note.mood === "tired" ? "sad" : note.mood,
+        feedbackStatus: !note.feedback && note.feedbackStatus === "pending" ? "error" : note.feedbackStatus,
       }));
     }
     const legacy = window.localStorage.getItem("xinyu-notes-v1");
@@ -113,6 +115,7 @@ function loadNotes(): Note[] {
       ? (JSON.parse(legacy) as StoredNote[]).map((note) => ({
           ...note,
           mood: note.mood === "tired" ? "sad" : note.mood,
+          feedbackStatus: !note.feedback && note.feedbackStatus === "pending" ? "error" : note.feedbackStatus,
         }))
       : [];
   } catch {
@@ -172,16 +175,19 @@ function MoodCloud({ source, index, compact = false }: { source: "base" | "extra
   );
 }
 
-function buildDemoFeedback(item: Note) {
-  const islandName = islands[item.island].name;
-  const moodLabel = moods.find((entry) => entry.id === item.mood)?.label ?? "此刻";
-  if (["sad", "anxious", "fearful", "angry"].includes(item.mood)) {
-    return `我留意到你把这件事放在「${islandName}」岛，并将此刻描述为${moodLabel}。先不用急着解决全部问题，可以尝试写下今天最小、最可控的一步。`;
-  }
-  if (["bright", "warm", "excited"].includes(item.mood)) {
-    return `这段记录里有一种${moodLabel}的力量。它已经被安放在「${islandName}」岛，之后回看时，也许能提醒你什么正在让生活变得更有光。`;
-  }
-  return `你为「${islandName}」岛留下了一段平静的观察。可以继续留意这件事接下来带来的变化，不必马上给它下结论。`;
+function NoteFeedback({ note, onRequest, compact = false }: { note: Note; onRequest: (note: Note) => void; compact?: boolean }) {
+  const pending = !note.feedback && note.feedbackStatus === "pending";
+  const failed = !note.feedback && note.feedbackStatus === "error";
+  return (
+    <div className={`note-feedback ${compact ? "is-compact" : ""}`}>
+      <div className="note-feedback-head"><StarIcon /><span>心屿回应</span><small>AI</small></div>
+      {pending ? <p className="note-feedback-pending">小屿正在读这段记录<i /><i /><i /></p>
+        : note.feedback ? <p>{note.feedback}</p>
+        : failed ? <p className="note-feedback-error">小屿刚才没接上话。<button type="button" onClick={(event) => { event.stopPropagation(); onRequest(note); }}>再试一次</button></p>
+        : <p className="note-feedback-empty">还没有回应。<button type="button" onClick={(event) => { event.stopPropagation(); onRequest(note); }}>请小屿回应</button></p>}
+      <p className="note-feedback-foot">由 AI 生成 · 仅基于这条记录</p>
+    </div>
+  );
 }
 
 export default function Prototype() {
@@ -426,18 +432,57 @@ export default function Prototype() {
     setAttachmentError("");
   };
 
+  const requestNoteFeedback = async (note: Note) => {
+    if (note.feedbackStatus === "pending") return;
+    const moodLabel = moods.find((entry) => entry.id === note.mood)?.label ?? "此刻";
+    const content = note.text.trim();
+    const attachmentNote = content
+      ? ""
+      : note.images?.length && note.audio
+        ? "（这次只放了图片和语音）"
+        : note.images?.length
+          ? "（这次只放了一张图片）"
+          : note.audio
+            ? "（这次只放了一段语音）"
+            : "";
+    const prompt = `我刚刚在「${islands[note.island].name}」岛留下了一条记录。\n心情：${moodLabel}\n${content ? `内容：${content}` : attachmentNote}\n\n请以小屿的口吻回应这条记录：先接住我的感受，再给我一个很小、今天就能做的动作。不要分析我，不要下诊断，不要提“记录”“文本”这些词。`;
+
+    setNotes((current) => current.map((item) => item.id === note.id ? { ...item, feedback: undefined, feedbackStatus: "pending" } : item));
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 25000);
+    try {
+      const response = await fetch(chatApiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          nickname: profile?.name || "同学",
+          stage: profile?.stage === "高中" ? "高中后期" : profile?.stage,
+          supportMode: "说出感受",
+          messages: [{ role: "user", content: prompt }],
+        }),
+      });
+      const result = await response.json() as { reply?: string; error?: string };
+      if (!response.ok || !result.reply) throw new Error(result.error || "小屿暂时没有回应");
+      const reply = result.reply;
+      setNotes((current) => current.map((item) => item.id === note.id ? { ...item, feedback: reply, feedbackStatus: undefined } : item));
+    } catch {
+      setNotes((current) => current.map((item) => item.id === note.id ? { ...item, feedbackStatus: "error" } : item));
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  };
+
   const saveNote = () => {
     if (!note.trim() && !images.length && !audio) return;
     const id = crypto.randomUUID();
-    const nextNote: Note = { id, island: active, text: note.trim(), mood, createdAt: new Date().toISOString(), tags, images, audio };
+    const nextNote: Note = { id, island: active, text: note.trim(), mood, createdAt: new Date().toISOString(), tags, images, audio, feedbackStatus: "pending" };
     setNotes((current) => [nextNote, ...current]);
     setComposerOpen(false);
     setFlightMood(mood);
     window.setTimeout(() => setFlightMood(null), 3000);
-    window.setTimeout(() => {
-      const feedback = buildDemoFeedback(nextNote);
-      setNotes((current) => current.map((item) => item.id === id ? { ...item, feedback } : item));
-    }, 1700);
+    void requestNoteFeedback(nextNote);
     resetComposer();
   };
 
@@ -798,6 +843,7 @@ export default function Prototype() {
           <section><label>添加标签，方便以后查找</label><div className="tag-cloud">{suggestedTags.map((tag) => <button key={tag} className={tags.includes(tag) ? "is-selected" : ""} onClick={() => toggleTag(tag)}>#{tag}</button>)}</div><div className="custom-tag"><span>#</span><input value={customTag} onChange={(event) => setCustomTag(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addCustomTag(); } }} placeholder="自定义标签" maxLength={12} /><button onClick={addCustomTag}>添加</button></div>{tags.length ? <div className="selected-tags">{tags.map((tag) => <button key={tag} onClick={() => toggleTag(tag)}>#{tag}<Cross2Icon /></button>)}</div> : null}</section>
 
           {attachmentError || storageError ? <p className="form-error">{attachmentError || storageError}</p> : null}
+          <p className="composer-ai-note">保存后，小屿会读一遍并回应；这段文字会用于生成回复。</p>
           <button className="composer-final-save" onClick={saveNote} disabled={!note.trim() && !images.length && !audio}>
             <span>{!note.trim() && !images.length && !audio ? "写文字或添加附件后即可保存" : `保存到「${islands[active].name}」`}</span>
             <strong>保存记录</strong>
@@ -831,7 +877,7 @@ export default function Prototype() {
               {item.tags?.length ? <div className="note-tags">{item.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div> : null}
               {item.images?.length ? <div className="note-images">{item.images.map((image, index) => <img key={`${image.name}-${index}`} src={image.dataUrl} alt={image.name} />)}</div> : null}
               {item.audio ? <audio className="note-audio" controls src={item.audio.dataUrl} /> : null}
-              {item.feedback ? <blockquote><StarIcon />{item.feedback}</blockquote> : null}
+              <NoteFeedback note={item} onRequest={(note) => { void requestNoteFeedback(note); }} compact />
               <div className="timeline-note-actions">
                 <button type="button" onClick={(event) => { event.stopPropagation(); openNote(item.id); }}>查看</button>
                 <button type="button" onClick={(event) => { event.stopPropagation(); deleteNote(item.id); }}>删除</button>
@@ -854,7 +900,7 @@ export default function Prototype() {
           {selectedNote.images?.length ? <div className="note-detail-images">{selectedNote.images.map((image, index) => <img key={`${image.name}-${index}`} src={image.dataUrl} alt={image.name} />)}</div> : null}
           {selectedNote.audio ? <div className="note-detail-audio"><SpeakerLoudIcon /><audio controls src={selectedNote.audio.dataUrl} /></div> : null}
           {selectedNote.tags?.length ? <div className="note-tags">{selectedNote.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div> : null}
-          {selectedNote.feedback ? <blockquote className="note-detail-feedback"><StarIcon />{selectedNote.feedback}</blockquote> : null}
+          <NoteFeedback note={selectedNote} onRequest={(note) => { void requestNoteFeedback(note); }} />
           <div className="note-detail-actions">
             {detailDeletePending
               ? <div className="note-detail-confirm"><span>删除这条记录？</span><button type="button" onClick={() => deleteNote(selectedNote.id)}>删除</button><button type="button" onClick={() => setDetailDeletePending(false)}>取消</button></div>
