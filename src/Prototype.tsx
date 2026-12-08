@@ -269,6 +269,15 @@ export default function Prototype() {
   }, [activeConversationId]);
 
   useEffect(() => {
+    if (!assistantNeed || activeView !== "assistant") return;
+    const frame = window.requestAnimationFrame(() => {
+      const scroll = document.querySelector<HTMLElement>(".mobile-scroll");
+      if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [assistantMessages.length, assistantNeed, activeView]);
+
+  useEffect(() => {
     if (!onboardingOpen || arrivalPhase !== "sailing") return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = window.setTimeout(() => setArrivalPhase("form"), reducedMotion ? 350 : 2400);
