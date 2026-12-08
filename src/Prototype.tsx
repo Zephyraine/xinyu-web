@@ -477,7 +477,7 @@ export default function Prototype() {
   const saveNote = () => {
     if (!note.trim() && !images.length && !audio) return;
     const id = crypto.randomUUID();
-    const nextNote: Note = { id, island: active, text: note.trim(), mood, createdAt: new Date().toISOString(), tags, images, audio, feedbackStatus: "pending" };
+    const nextNote: Note = { id, island: active, text: note.trim(), mood, createdAt: new Date().toISOString(), tags, images, audio };
     setNotes((current) => [nextNote, ...current]);
     setComposerOpen(false);
     setFlightMood(mood);
