@@ -377,10 +377,10 @@ export default function Prototype() {
 
   const chooseAssistantNeed = (need: SupportNeed) => {
     const openings: Record<SupportNeed, string> = {
-      安放情绪: "好，我们先不急着把事情讲清楚。感受一下此刻身体哪里最紧绷，然后告诉我：现在这份情绪更像焦虑、难过，还是别的什么？",
-      说出感受: "好，我先听你说，不急着分析，也不急着给建议。你可以从此刻最想说的那一句开始。",
-      理清困扰: "好，我们慢慢把它理清。你可以先告诉我：最近发生了什么，让这件事一直留在心里？",
-      迈出一步: "好，我们不追求一下子解决全部问题，只找一个现在做得到的小动作。你最想先改变哪一件事？",
+      安放情绪: "嗯，先不用急着讲清楚。你现在身上哪儿最紧？",
+      说出感受: "好，你说，我先听着。想到哪说到哪就行。",
+      理清困扰: "行，我们慢慢捋。最近是哪个事一直卡在心里？",
+      迈出一步: "好，不急着解决全部。先说一个你最想先动的小地方？",
     };
     setAssistantNeed(need);
     setAssistantMessages([{ id: crypto.randomUUID(), role: "assistant", text: openings[need] }]);
